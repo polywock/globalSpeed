@@ -444,6 +444,8 @@
 			"export": "导出",
 			"import": "导入",
 			"areYouSure": "确定吗？",
+			"importInvalid": "此文件不是 Global Speed 导出的文件。",
+			"importNewer": "此导出文件来自更新版本的 Global Speed。请更新 Global Speed，然后重新导入。",
 			"copy": "复制设置",
 			"copied": "已复制！",
 			"paste": "粘贴设置",

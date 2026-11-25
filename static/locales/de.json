@@ -443,6 +443,8 @@
 			"export": "Exportieren",
 			"import": "Importieren",
 			"areYouSure": "Bist du sicher?",
+			"importInvalid": "Diese Datei ist kein Global Speed-Export.",
+			"importNewer": "Dieser Export stammt aus einer neueren Version von Global Speed. Aktualisiere Global Speed und importiere ihn dann erneut.",
 			"copy": "Einstellungen kopieren",
 			"copied": "Kopiert!",
 			"paste": "Einstellungen einfügen",

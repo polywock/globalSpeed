@@ -442,6 +442,8 @@
 			"export": "تصدير",
 			"import": "استيراد",
 			"areYouSure": "هل أنت متأكد؟",
+			"importInvalid": "هذا الملف ليس ملف تصدير من Global Speed.",
+			"importNewer": "هذا التصدير من إصدار أحدث من Global Speed. حدّث Global Speed، ثم استورده مرة أخرى.",
 			"copy": "نسخ الإعدادات",
 			"copied": "تم النسخ!",
 			"paste": "لصق الإعدادات",

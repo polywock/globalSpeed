@@ -443,6 +443,8 @@
 			"export": "Eksport",
 			"import": "Import",
 			"areYouSure": "Adakah anda pasti?",
+			"importInvalid": "Fail ini bukan eksport Global Speed.",
+			"importNewer": "Eksport ini daripada versi Global Speed yang lebih baharu. Kemas kini Global Speed, kemudian import semula.",
 			"copy": "Salin tetapan",
 			"copied": "Disalin!",
 			"paste": "Tampal tetapan",

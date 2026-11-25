@@ -443,6 +443,8 @@
 			"export": "내보내기",
 			"import": "가져오기",
 			"areYouSure": "확실한가요?",
+			"importInvalid": "이 파일은 Global Speed 내보내기 파일이 아닙니다.",
+			"importNewer": "이 내보내기 파일은 최신 버전의 Global Speed에서 만들어졌습니다. Global Speed를 업데이트한 후 다시 가져오세요.",
 			"copy": "설정 복사",
 			"copied": "복사 완료",
 			"paste": "설정 붙여넣기",

@@ -443,6 +443,8 @@
 			"export": "匯出",
 			"import": "匯入",
 			"areYouSure": "您確定嗎？",
+			"importInvalid": "此檔案不是 Global Speed 匯出的檔案。",
+			"importNewer": "此匯出檔案來自較新版本的 Global Speed。請更新 Global Speed，然後再次匯入。",
 			"copy": "複製設定",
 			"copied": "已複製！",
 			"paste": "貼上設定",

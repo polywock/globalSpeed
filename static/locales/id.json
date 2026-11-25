@@ -442,6 +442,8 @@
 			"export": "Ekspor",
 			"import": "Impor",
 			"areYouSure": "Apakah Anda yakin?",
+			"importInvalid": "File ini bukan ekspor Global Speed.",
+			"importNewer": "Ekspor ini berasal dari versi Global Speed yang lebih baru. Perbarui Global Speed, lalu impor lagi.",
 			"copy": "Salin pengaturan",
 			"copied": "Disalin!",
 			"paste": "Tempel pengaturan",

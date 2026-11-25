@@ -849,6 +849,10 @@ export type Gsm = {
 			import: string
 			/** Are you sure? */
 			areYouSure: string
+			/** This file isn't a Global Speed export. */
+			importInvalid: string
+			/** This export is from a newer version of Global Speed. Update Global Speed, then import it again. */
+			importNewer: string
 			/** Copy settings */
 			copy: string
 			/** Copied! */

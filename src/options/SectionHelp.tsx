@@ -1,6 +1,6 @@
 import { MouseEvent, useEffect, useRef, useState } from "react"
 import { MdContentCopy, MdContentPaste } from "react-icons/md"
-import { migrateSchema } from "@/background/utils/migrateSchema"
+import { migrateSchema, MIN_MIGRATABLE_VERSION } from "@/background/utils/migrateSchema"
 import { Tooltip } from "@/comps/Tooltip"
 import { Button } from "@/comps/ui/button"
 import { getDefaultState } from "@/defaults"
@@ -215,7 +215,14 @@ function loadStateFromFile(file: File) {
 }
 
 async function loadState(text: string) {
+	let state: State
+	try {
+		state = JSON.parse(text)
+	} catch {}
+	// Check first, since migrating settings it can't handle gives the defaults, which would replace the user's settings.
+	if (typeof state?.version !== "number" || state.version < MIN_MIGRATABLE_VERSION) return alert(gvar.gsm.options.help.importInvalid)
+	if (state.version > getDefaultState().version) return alert(gvar.gsm.options.help.importNewer)
 	if (!areYouSure()) return
-	await restoreConfig(migrateSchema(JSON.parse(text)))
+	await restoreConfig(migrateSchema(state))
 	window.location.reload()
 }

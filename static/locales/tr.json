@@ -444,6 +444,8 @@
 			"export": "Dışa aktar",
 			"import": "İçe aktar",
 			"areYouSure": "Emin misiniz?",
+			"importInvalid": "Bu dosya bir Global Speed dışa aktarımı değil.",
+			"importNewer": "Bu dışa aktarım Global Speed'in daha yeni bir sürümünden. Global Speed'i güncelleyin, ardından tekrar içe aktarın.",
 			"copy": "Ayarları kopyala",
 			"copied": "Kopyalandı!",
 			"paste": "Ayarları yapıştır",

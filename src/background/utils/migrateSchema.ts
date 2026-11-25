@@ -4,11 +4,14 @@ import { AdjustMode, Context, Duration, Keybind, State, Trigger, URLCondition, U
 import { IS_FIREFOX_BUILD } from "../../utils/buildFlags"
 import { randomId } from "../../utils/helper"
 
+/** Settings older than this can't be migrated and fall back to the defaults. */
+export const MIN_MIGRATABLE_VERSION = 7
+
 export function migrateSchema(state?: State) {
 	const initialVersion = state?.version
 	const defaultState = getDefaultState()
 
-	if (!state || state.version < 7) {
+	if (!state || state.version < MIN_MIGRATABLE_VERSION) {
 		return defaultState
 	}
 

@@ -313,3 +313,42 @@ test("settings saved by an older version are migrated when the extension loads",
 	assert.equal(stored["g:audioPan"] ?? null, null)
 	assert.equal(stored["g:audioFx"].delay, undefined)
 })
+
+test("importing settings refuses files it can't use and keeps the current settings", async () => {
+	const page = await ext.context.newPage()
+	await page.goto(new URL("options.html", (await ext.worker()).url()).href)
+	const dialogs = []
+	page.on("dialog", (dialog) => {
+		dialogs.push(dialog.message())
+		dialog.accept()
+	})
+	const importFile = async (text) => {
+		const chooser = page.waitForEvent("filechooser")
+		await page.getByRole("button", { name: "Import", exact: true }).click()
+		await (await chooser).setFiles({ name: "export.json", mimeType: "application/json", buffer: Buffer.from(text) })
+	}
+	try {
+		await ext.setStorage({ "g:speed": 1.7 })
+		// What Export writes: every global setting, without the "g:" prefix.
+		const stored = Object.entries(await ext.storage()).filter(([k]) => k.startsWith("g:"))
+		const exported = Object.fromEntries(stored.map(([k, v]) => [k.slice(2), v]))
+
+		// Migrating a newer export would give the defaults, so it must be refused before anything is saved.
+		await importFile(JSON.stringify({ ...exported, version: exported.version + 1, speed: 3 }))
+		await waitFor(() => dialogs.length === 1, { message: "newer version alert" })
+		assert.match(dialogs[0], /newer version/)
+		await importFile("not json")
+		await waitFor(() => dialogs.length === 2, { message: "invalid file alert" })
+		assert.match(dialogs[1], /isn't a Global Speed export/)
+		await sleep(300)
+		assert.equal((await ext.storage(["g:speed"]))["g:speed"], 1.7)
+
+		// A file from this version imports after the confirmation.
+		await importFile(JSON.stringify({ ...exported, speed: 2.2 }))
+		await waitFor(async () => (await ext.storage(["g:speed"]))["g:speed"] === 2.2, { message: "imported speed 2.2" })
+		assert.equal(dialogs.length, 3)
+	} finally {
+		// The import replaced every global setting; allow shortcuts everywhere again for the other tests.
+		await ext.setStorage({ "g:keybindsUrlCondition": null })
+	}
+})

@@ -443,6 +443,8 @@
 			"export": "Xuất",
 			"import": "Nhập",
 			"areYouSure": "Bạn có chắc không?",
+			"importInvalid": "Tệp này không phải là bản xuất của Global Speed.",
+			"importNewer": "Bản xuất này từ phiên bản Global Speed mới hơn. Hãy cập nhật Global Speed, rồi nhập lại.",
 			"copy": "Sao chép cài đặt",
 			"copied": "Đã sao chép!",
 			"paste": "Dán cài đặt",

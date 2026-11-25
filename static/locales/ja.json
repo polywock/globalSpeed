@@ -442,6 +442,8 @@
 			"export": "エクスポート",
 			"import": "インポート",
 			"areYouSure": "よろしいですか？",
+			"importInvalid": "このファイルは Global Speed のエクスポートではありません。",
+			"importNewer": "このエクスポートは新しいバージョンの Global Speed で作成されています。Global Speed を更新してから、もう一度インポートしてください。",
 			"copy": "設定をコピー",
 			"copied": "コピーしました！",
 			"paste": "設定を貼り付け",
