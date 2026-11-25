@@ -105,11 +105,11 @@ function Faqs(props: {}) {
 					}
 				/>
 				<Item
-					q={"Why can't I change speed using the website's controls? "}
+					q={"Why can't I change the speed with YouTube's or another website's speed menu? "}
 					a={
 						<div>
-							When using the website's own controls, Global Speed cannot determine if the user was the one that actually changed the speed. To
-							workaround this, you can disable Global Speed, or using one of Global Speed's many ways to set the speed.{" "}
+							By default, Global Speed keeps the speed you set with it and changes it back when a website changes it. To use the website's own
+							speed menu too, set <i>Speed control</i> to <i>Website or extension</i> in the options page.
 						</div>
 					}
 				/>
