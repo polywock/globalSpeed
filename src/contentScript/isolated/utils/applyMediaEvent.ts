@@ -391,6 +391,13 @@ function getMediaInfo(elem: HTMLMediaElement) {
 		dur = `${dur} → ${formatDuration(elem.currentTime / elem.playbackRate)} / ${formatDuration(elem.duration / elem.playbackRate)}`
 	}
 	lines.push(dur)
+	// The real time left, which at other speeds isn't what the site's own player shows.
+	if (Number.isFinite(elem.duration)) {
+		const remaining = Math.max(0, elem.duration - elem.currentTime)
+		let line = `Remaining: ${formatDuration(remaining)}`
+		if (elem.playbackRate > 0 && elem.playbackRate !== 1) line = `${line} → ${formatDuration(remaining / elem.playbackRate)}`
+		lines.push(line)
+	}
 	lines.push(`Speed: ${round(elem.playbackRate, 2)}x, Volume: ${(elem.volume * 100).toFixed(0)}%${elem.muted ? " (Muted)" : ""}`)
 	return lines.join("\n")
 }

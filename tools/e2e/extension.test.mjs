@@ -375,6 +375,31 @@ test("circle widget: dragging with the right button moves it, and the spot is sa
 	})
 })
 
+test("media info shows the real time remaining at the current speed", async () => {
+	// The circle fixture's playing video is a minute long, long enough to compare the times.
+	const { page, frame } = await open("/circle.html")
+	const tabId = await ext.tabId(page)
+	// What the popup's media view and the media info shortcut show for the page's video.
+	const info = () =>
+		ext.evaluate(async (tabId) => {
+			const scopes = Object.values(await chrome.storage.session.get()).filter((s) => s?.tabInfo?.tabId === tabId && s.media?.length)
+			const media = scopes.flatMap((s) => s.media).find((m) => !m.paused)
+			const probe = await chrome.tabs.sendMessage(tabId, { type: "MEDIA_PROBE", key: media.key, formatted: true }, { frameId: 0 })
+			return probe.formatted
+		}, tabId)
+	const seconds = (time) => time.split(":").reduce((total, part) => total * 60 + Number(part), 0)
+
+	const atNormal = await info()
+	assert.match(atNormal, /^Remaining: [\d:]+$/m, `at 1x, just the time left:\n${atNormal}`)
+
+	await ext.setStorage({ "g:speed": 2 })
+	await waitFor(async () => (await mediaProp(frame, "playbackRate")) === 2, { message: "playbackRate = 2" })
+	const atDouble = await info()
+	const [, normal, adjusted] = /^Remaining: ([\d:]+) → ([\d:]+)$/m.exec(atDouble) ?? []
+	assert.ok(normal, `at 2x, the time left and the real time left:\n${atDouble}`)
+	assert.ok(Math.abs(seconds(adjusted) - seconds(normal) / 2) <= 1, `${adjusted} is half of ${normal}`)
+})
+
 test("a browser-level shortcut (chrome.commands) changes the speed", async () => {
 	const { page, frame } = await open("/video.html")
 	const speedUp = { id: "e2e-browser", command: "speed", enabled: true, greedy: true, adjustMode: 2, valueNumber: 0.25, globalKey: "commandB" }
