@@ -1,0 +1,23 @@
+<!doctype html>
+<title>Two videos for the circle widget</title>
+<style>
+	body {
+		margin: 0;
+		padding: 20px 0 0 600px;
+	}
+	video {
+		display: block;
+		width: 400px;
+		height: 225px;
+		margin-bottom: 20px;
+		background: #000;
+	}
+</style>
+<video id="upper" src="/tone-long.wav" muted loop preload="auto"></video>
+<video id="lower" src="/tone-long.wav" muted loop autoplay></video>
+<script>
+	const upper = document.getElementById("upper")
+	const lower = document.getElementById("lower")
+	window.getMedia = () => lower
+	window.videos = { upper, lower }
+</script>

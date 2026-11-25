@@ -33,13 +33,28 @@ function createTone(seconds = 4, rate = 8000) {
 	return buffer
 }
 
-/** Serves tools/e2e/fixtures, plus /tone.wav. Any path under /spa/ serves spa.html, like a single-page app. */
+/** Serves tools/e2e/fixtures, plus /tone.wav and /tone-long.wav. Any path under /spa/ serves spa.html, like a single-page app. */
 export async function startServer() {
-	const tone = createTone()
+	// The circle widget only controls media longer than 10 seconds, so there's a longer tone for it too.
+	const tones = { "/tone.wav": createTone(), "/tone-long.wav": createTone(60) }
 	const server = http.createServer((req, res) => {
 		const path = new URL(req.url, "http://x").pathname
-		if (path === "/tone.wav") {
-			res.writeHead(200, { "content-type": "audio/wav", "content-length": tone.length })
+		const tone = tones[path]
+		if (tone) {
+			// Byte ranges make the media seekable; without them, seeking snaps back to the start.
+			const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "")
+			if (range) {
+				const start = Number(range[1])
+				const end = range[2] ? Math.min(Number(range[2]), tone.length - 1) : tone.length - 1
+				res.writeHead(206, {
+					"content-type": "audio/wav",
+					"accept-ranges": "bytes",
+					"content-range": `bytes ${start}-${end}/${tone.length}`,
+					"content-length": end - start + 1,
+				})
+				return res.end(tone.subarray(start, end + 1))
+			}
+			res.writeHead(200, { "content-type": "audio/wav", "accept-ranges": "bytes", "content-length": tone.length })
 			return res.end(tone)
 		}
 		const file = join(FIXTURES, path.startsWith("/spa/") ? "spa.html" : path)
@@ -87,6 +102,7 @@ export async function launch() {
 	if (!existsSync(join(EXTENSION_DIR, "manifest.json"))) throw new Error("No build found. Run `npm run dev` first.")
 	const ext = new Extension(mkdtempSync(join(tmpdir(), "gs-e2e-")))
 	await ext.open()
+	ext.id = new URL((await ext.worker()).url()).host
 	// Install writes the default state; wait for it so tests start from a settled extension.
 	await waitFor(async () => Object.keys(await ext.storage()).some((k) => k.startsWith("g:")), { message: "default state" })
 	return ext
@@ -118,9 +134,19 @@ class Extension {
 		await this.open()
 	}
 
+	/**
+	 * Opens one of the extension's pages, such as options.html. Uses the id saved at launch, since waiting for
+	 * a service worker that Chrome stopped for idling would hang; the page's own messages wake it.
+	 */
+	async openPage(path) {
+		const page = await this.context.newPage()
+		await page.goto(`chrome-extension://${this.id}/${path}`)
+		return page
+	}
+
 	/** The extension's id for a page's tab. */
 	async tabId(page) {
-		return (await this.worker()).evaluate(async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)?.id, page.url())
+		return this.evaluate(async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)?.id, page.url())
 	}
 
 	/**
@@ -129,17 +155,51 @@ class Extension {
 	 */
 	async command(name, page) {
 		const tabId = await this.tabId(page)
-		await (
-			await this.worker()
-		).evaluate(async ([name, tabId]) => globalThis.gsTest.handleCommand(name, await chrome.tabs.get(tabId)), [name, tabId])
+		await this.evaluate(async ([name, tabId]) => globalThis.gsTest.handleCommand(name, await chrome.tabs.get(tabId)), [name, tabId])
 	}
 
 	/** Clicks a context menu item for a page's tab, through the dev-build hook. */
 	async menuClick(menuItemId, page) {
 		const tabId = await this.tabId(page)
-		await (
-			await this.worker()
-		).evaluate(async ([menuItemId, tabId]) => globalThis.gsTest.handleMenuClick({ menuItemId }, await chrome.tabs.get(tabId)), [menuItemId, tabId])
+		await this.evaluate(
+			async ([menuItemId, tabId]) => globalThis.gsTest.handleMenuClick({ menuItemId }, await chrome.tabs.get(tabId)),
+			[menuItemId, tabId],
+		)
+	}
+
+	/**
+	 * Runs `fn` in the service worker. Chrome stops the worker when it idles, and evaluating in a stopped worker
+	 * waits forever, so a call that hasn't answered in a few seconds starts the worker if it's stopped and
+	 * runs again. A slow call to a running worker is just awaited, so nothing runs twice.
+	 */
+	async evaluate(fn, arg) {
+		const call = (await this.worker()).evaluate(fn, arg).then((value) => ({ value }))
+		const answered = await Promise.race([call, sleep(3000)])
+		if (answered) return answered.value
+		if (!(await this.startWorkerIfStopped())) return (await call).value
+		return (await this.worker()).evaluate(fn, arg)
+	}
+
+	/** Starts the service worker through DevTools if Chrome stopped it. Returns whether it had to. */
+	async startWorkerIfStopped() {
+		// A DevTools session needs a page; borrow one, or open a blank one only for this rare case.
+		const temporary = this.context.pages().length ? null : await this.context.newPage()
+		const cdp = await this.context.newCDPSession(temporary ?? this.context.pages()[0])
+		try {
+			const status = new Promise((ok) =>
+				cdp.on("ServiceWorker.workerVersionUpdated", ({ versions }) => {
+					const version = versions.find((v) => v.scriptURL.endsWith("/background.js"))
+					if (version) ok(version.runningStatus)
+				}),
+			)
+			await cdp.send("ServiceWorker.enable")
+			if (!["stopped", "stopping"].includes(await Promise.race([status, sleep(1000)]))) return false
+			await cdp.send("ServiceWorker.startWorker", { scopeURL: `chrome-extension://${this.id}/` })
+			return true
+		} finally {
+			await cdp.detach().catch(() => {})
+			await temporary?.close()
+		}
 	}
 
 	/** The live service worker. After it's stopped, the next event wakes a new one, which this waits for. */
@@ -149,12 +209,12 @@ class Extension {
 	}
 
 	async storage(keys = null) {
-		return (await this.worker()).evaluate((keys) => chrome.storage.local.get(keys), keys)
+		return this.evaluate((keys) => chrome.storage.local.get(keys), keys)
 	}
 
 	/** Writes straight to storage; the background and content scripts pick it up through onChanged. */
 	async setStorage(items) {
-		await (await this.worker()).evaluate((items) => chrome.storage.local.set(items), items)
+		await this.evaluate((items) => chrome.storage.local.set(items), items)
 	}
 
 	/**
@@ -163,9 +223,7 @@ class Extension {
 	 * carrying nothing but a changeId. Every write is broadcast to every frame, so no-ops are pure waste.
 	 */
 	async recordWrites() {
-		await (
-			await this.worker()
-		).evaluate(() => {
+		await this.evaluate(() => {
 			if (globalThis.__gsWrites) {
 				globalThis.__gsWrites.length = 0
 				return
@@ -186,7 +244,7 @@ class Extension {
 
 	/** Writes recorded since recordWrites(). Gone if the worker restarted since. */
 	async writes() {
-		return (await this.worker()).evaluate(() => globalThis.__gsWrites ?? [])
+		return this.evaluate(() => globalThis.__gsWrites ?? [])
 	}
 
 	/** Stops the service worker, as Chrome does after it idles. The next extension event starts a fresh one. */

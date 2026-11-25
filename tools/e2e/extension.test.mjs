@@ -279,9 +279,7 @@ test("a shortcut pressed in a Document PiP window applies to the pinned page tha
 		// A browser-level shortcut while the PiP window is focused, which Chrome reports as the active tab.
 		const speedUp = { id: "e2e-browser", command: "speed", enabled: true, greedy: true, adjustMode: 2, valueNumber: 0.25, globalKey: "commandB" }
 		await ext.setStorage({ "g:browserKeybinds": [speedUp] })
-		await (
-			await ext.worker()
-		).evaluate(async (opener) => {
+		await ext.evaluate(async (opener) => {
 			const pipTab = (await chrome.tabs.query({})).find((t) => t.openerTabId === opener && !t.url)
 			await globalThis.gsTest.handleCommand("commandB", pipTab)
 		}, tabId)
@@ -290,6 +288,91 @@ test("a shortcut pressed in a Document PiP window applies to the pinned page tha
 	} finally {
 		await ext.setStorage({ "g:keybindsUrlCondition": null, "g:menuKeybinds": null, "g:browserKeybinds": null })
 	}
+})
+
+/** Turns on the circle widget and opens the two-video fixture, with the lower video playing. */
+async function openCircle(circleInit = {}) {
+	await ext.setStorage({ "g:circleWidget": true, "g:circleInit": circleInit })
+	const { page, frame } = await open("/circle.html")
+	// The widget sits at its default spot: 20% from the left, halfway down.
+	const { width, height } = page.viewportSize()
+	const circle = { x: width * 0.2, y: height * 0.5 }
+	const video = (name, prop) => page.evaluate(([name, prop]) => window.videos[name][prop], [name, prop])
+	const play = (name) => page.evaluate((name) => window.videos[name].play(), name)
+	await sleep(300)
+	return { page, frame, circle, video, play }
+}
+
+async function withCircle(circleInit, fn) {
+	try {
+		await fn(await openCircle(circleInit))
+	} finally {
+		await ext.setStorage({ "g:circleWidget": null, "g:circleInit": null })
+	}
+}
+
+test("circle widget: a video paused with the widget stays its target, so the widget resumes it", async () => {
+	await withCircle({ mainAction: "PAUSE" }, async ({ page, circle, video, play }) => {
+		// Both play; the upper one started last, so the widget controls it.
+		await play("upper")
+		await waitFor(async () => (await video("upper", "currentTime")) > 0, { message: "upper playing" })
+		await sleep(200)
+		await page.mouse.click(circle.x, circle.y)
+		await waitFor(() => video("upper", "paused"), { message: "upper paused by the widget" })
+		await sleep(200)
+		await page.mouse.click(circle.x, circle.y)
+		await waitFor(async () => !(await video("upper", "paused")), { message: "upper resumed by the widget" })
+		assert.equal(await video("lower", "paused"), false, "the other video was never touched")
+	})
+})
+
+test("circle widget: dragging up raises the speed and dragging right seeks forward", async () => {
+	await withCircle({}, async ({ page, circle, video }) => {
+		// A short drag (past 50px) steps the speed by 0.1.
+		await page.mouse.move(circle.x, circle.y)
+		await page.mouse.down()
+		await page.mouse.move(circle.x, circle.y - 80)
+		await sleep(100)
+		await page.mouse.up()
+		await waitFor(async () => (await ext.storage(["g:speed"]))["g:speed"] === 1.1, { message: "speed 1.1" })
+
+		// A long drag (past 115px) seeks 30 seconds.
+		const before = await video("lower", "currentTime")
+		await page.mouse.move(circle.x, circle.y)
+		await page.mouse.down()
+		await page.mouse.move(circle.x + 150, circle.y)
+		await sleep(100)
+		await page.mouse.up()
+		await waitFor(async () => (await video("lower", "currentTime")) - before > 25, { message: "seeked about 30s forward" })
+		assert.equal(await video("upper", "currentTime"), 0, "only the target video moves")
+	})
+})
+
+test("circle widget: a click toggles between the widget's speed and the previous one", async () => {
+	await withCircle({ mainActionSpeed: 2.5 }, async ({ page, circle }) => {
+		await page.mouse.click(circle.x, circle.y)
+		await waitFor(async () => (await ext.storage(["g:speed"]))["g:speed"] === 2.5, { message: "speed 2.5" })
+		await sleep(200)
+		await page.mouse.click(circle.x, circle.y)
+		await waitFor(async () => (await ext.storage(["g:speed"]))["g:speed"] === 1, { message: "back to 1" })
+	})
+})
+
+test("circle widget: dragging with the right button moves it, and the spot is saved", async () => {
+	await withCircle({}, async ({ page, circle, video }) => {
+		const { width, height } = page.viewportSize()
+		await page.mouse.move(circle.x, circle.y)
+		await page.mouse.down({ button: "right" })
+		await page.mouse.move(width * 0.5, height * 0.3, { steps: 5 })
+		await page.mouse.up({ button: "right" })
+		// The new spot is saved two seconds after the move.
+		const saved = await waitFor(async () => (await ext.storage(["g:circleInit"]))["g:circleInit"]?.circleInitial, {
+			timeout: 5000,
+			message: "position saved",
+		})
+		assert.ok(Math.abs(saved.x - 50) < 2 && Math.abs(saved.y - 30) < 2, `saved at ${JSON.stringify(saved)}`)
+		assert.equal(await video("lower", "paused"), false, "positioning must not trigger the main action")
+	})
 })
 
 test("a browser-level shortcut (chrome.commands) changes the speed", async () => {
@@ -353,8 +436,7 @@ test("settings saved by an older version are migrated when the extension loads",
 })
 
 test("importing settings refuses files it can't use and keeps the current settings", async () => {
-	const page = await ext.context.newPage()
-	await page.goto(new URL("options.html", (await ext.worker()).url()).href)
+	const page = await ext.openPage("options.html")
 	const dialogs = []
 	page.on("dialog", (dialog) => {
 		dialogs.push(dialog.message())
