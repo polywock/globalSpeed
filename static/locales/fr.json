@@ -333,6 +333,8 @@
 			"speedSlider": "Afficher le curseur de vitesse",
 			"textSize": "Taille du texte",
 			"speedPresets": "Préréglages de vitesse",
+			"followSiteSpeed": "Suivre les changements de vitesse du site",
+			"followSiteSpeedTooltip": "Quand vous changez la vitesse avec les commandes propres à un site, comme son menu de vitesse, Global Speed garde cette vitesse au lieu de la rétablir. Ne fonctionne pas avec le mode fantôme.",
 			"widget": {
 				"option": "Afficher le widget cercle",
 				"optionTooltip": "Un widget circulaire s’affichera tant que les vidéos seront visibles :\n - Faites glisser à gauche/droite pour avancer/reculer dans la vidéo.\n - Faites glisser vers le haut/bas pour ajuster la vitesse de lecture.",

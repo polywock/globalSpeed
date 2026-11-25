@@ -70,6 +70,7 @@ export class ConfigSync {
 			circleWidget: true,
 			circleInit: true,
 			holdToSpeed: true,
+			followSiteSpeed: true,
 			longPressThreshold: true,
 			doubleTapThreshold: true,
 		},
@@ -97,6 +98,7 @@ export class ConfigSync {
 		gvar.os.eListen.keyUpCbs.add(this.handleKeyUp, this.ac.signal)
 		gvar.os.eListen.visibilityCbs.add(() => document.hidden && this.handleBlur(), this.ac.signal)
 		gvar.os.eListen.blurCbs.add(this.handleBlur, this.ac.signal)
+		gvar.os.speedSync.speedClient = this.speedClient
 		this.handleSpeedChange()
 	}
 	release = () => {
@@ -108,6 +110,7 @@ export class ConfigSync {
 		delete this.urlConditionsClient
 		this.client?.release()
 		delete this.client
+		if (gvar.os.speedSync.speedClient === this.speedClient) delete gvar.os.speedSync.speedClient
 		this.speedClient?.release()
 		delete this.speedClient
 		this.fxSync?.release()
@@ -187,6 +190,7 @@ export class ConfigSync {
 		}
 
 		gvar.os.speedSync.holdToSpeed = view.holdToSpeed
+		gvar.os.speedSync.followSiteSpeed = !!view.followSiteSpeed
 
 		if (enabled) {
 			this.fxSync = this.fxSync ?? new FxSync()

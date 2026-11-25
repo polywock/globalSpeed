@@ -333,6 +333,8 @@
 			"speedSlider": "속도 슬라이더 표시",
 			"textSize": "텍스트 크기",
 			"speedPresets": "속도 프리셋",
+			"followSiteSpeed": "웹사이트의 속도 변경 따르기",
+			"followSiteSpeedTooltip": "웹사이트 자체 컨트롤(예: 속도 메뉴)로 속도를 바꾸면 Global Speed가 되돌리지 않고 그 속도를 유지합니다. 고스트 모드에서는 작동하지 않습니다.",
 			"widget": {
 				"option": "원형 위젯 표시",
 				"optionTooltip": "동영상이 표시되는 동안 원형 위젯이 표시됩니다.\n - 동영상을 탐색하려면 왼쪽/오른쪽으로 드래그하세요.\n - 재생 속도를 조절하려면 위/아래로 드래그하세요.",

@@ -333,6 +333,8 @@
 			"speedSlider": "Tunjukkan peluncur kelajuan",
 			"textSize": "Saiz teks",
 			"speedPresets": "Pratetap kelajuan",
+			"followSiteSpeed": "Ikut perubahan kelajuan laman web",
+			"followSiteSpeedTooltip": "Apabila anda menukar kelajuan dengan kawalan laman web itu sendiri, seperti menu kelajuannya, Global Speed mengekalkan kelajuan itu dan tidak mengembalikannya. Tidak berfungsi dengan Mod hantu.",
 			"widget": {
 				"option": "Tunjukkan widget bulatan",
 				"optionTooltip": "Widget bulatan akan ditunjukkan semasa video kelihatan.\n - Seret ke kiri/kanan untuk melaraskan kedudukan dalam video.\n - Seret atas/bawah untuk melaraskan kadar main semula.",

@@ -333,6 +333,8 @@
 			"speedSlider": "Mostrar controle deslizante de velocidade",
 			"textSize": "Tamanho do texto",
 			"speedPresets": "Predefinições de velocidade",
+			"followSiteSpeed": "Seguir as mudanças de velocidade do site",
+			"followSiteSpeedTooltip": "Quando você muda a velocidade com os controles do próprio site, como o menu de velocidade dele, o Global Speed mantém essa velocidade em vez de revertê-la. Não funciona com o Modo fantasma.",
 			"widget": {
 				"option": "Mostrar widget circular",
 				"optionTooltip": "Um widget circular será mostrado enquanto os vídeos estiverem visíveis.\n - Arraste para a esquerda/direita para avançar ou retroceder no vídeo.\n - Arraste para cima/baixo para ajustar a taxa de reprodução.",

@@ -1,0 +1,14 @@
+<!doctype html>
+<title>Site with its own speed controls</title>
+<video src="/tone.wav" autoplay loop muted></video>
+<button id="speed">1.5x</button>
+<input id="slider" type="range" min="0.5" max="2" step="0.25" value="1" style="width: 300px" />
+<script>
+	const video = document.querySelector("video")
+	window.getMedia = () => video
+	// The site's own speed menu.
+	document.getElementById("speed").addEventListener("click", () => (video.playbackRate = 1.5))
+	document.getElementById("slider").addEventListener("input", (e) => (video.playbackRate = +e.target.value))
+	// The site changing the rate by itself, like a reset on a new video.
+	window.siteSetsRate = (rate) => (video.playbackRate = rate)
+</script>

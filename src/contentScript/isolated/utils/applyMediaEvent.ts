@@ -284,6 +284,7 @@ class SetPlaybackRate {
 	static _set(elem: HTMLMediaElement, value: number, freePitch?: boolean) {
 		if (SetPlaybackRate.checkLimited(elem)) return
 		value = clamp(0.0625, 16, value)
+		elem.gsAppliedRate = value
 		try {
 			if (elem.playbackRate.toFixed(3) !== value.toFixed(3)) {
 				elem.playbackRate = value

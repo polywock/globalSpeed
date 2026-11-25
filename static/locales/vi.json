@@ -333,6 +333,8 @@
 			"speedSlider": "Hiển thị thanh trượt tốc độ",
 			"textSize": "Kích thước văn bản",
 			"speedPresets": "Cài đặt trước tốc độ",
+			"followSiteSpeed": "Theo thay đổi tốc độ của trang web",
+			"followSiteSpeedTooltip": "Khi bạn đổi tốc độ bằng điều khiển riêng của trang web, chẳng hạn menu tốc độ, Global Speed giữ tốc độ đó thay vì đặt lại. Không hoạt động với Chế độ ghost.",
 			"widget": {
 				"option": "Hiển thị widget hình tròn",
 				"optionTooltip": "Một widget hình tròn sẽ được hiển thị khi video hiển thị.\n - Kéo trái/phải để tua video.\n - Kéo lên/xuống để điều chỉnh tốc độ phát.",

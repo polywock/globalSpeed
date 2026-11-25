@@ -644,6 +644,10 @@
 			"!textSize": "Field label for adjusting extension interface text size",
 			"speedPresets": "Speed presets",
 			"!speedPresets": "Field label for configuring the speed-preset buttons shown in the popup",
+			"followSiteSpeed": "Follow website speed changes",
+			"!followSiteSpeed": "Options toggle (Show more section): when the user changes the playback speed with a website's own controls (a click, including on its speed slider), the extension keeps that speed instead of reverting it",
+			"followSiteSpeedTooltip": "When you change the speed with a website's own controls, such as its speed menu, Global Speed keeps that speed instead of changing it back. Doesn't work with Ghost mode.",
+			"!followSiteSpeedTooltip": "Tooltip for the Follow website speed changes toggle. Ghost mode should match the translation of options.flags.ghostMode",
 			"widget": {
 				"option": "Show circle widget",
 				"!option": "Setting label on the Options page for showing the draggable circle widget over videos",

@@ -333,6 +333,8 @@
 			"speedSlider": "Geschwindigkeitsregler anzeigen",
 			"textSize": "Textgröße",
 			"speedPresets": "Geschwindigkeitsvoreinstellungen",
+			"followSiteSpeed": "Geschwindigkeitsänderungen der Website übernehmen",
+			"followSiteSpeedTooltip": "Wenn du die Geschwindigkeit mit den eigenen Bedienelementen einer Website änderst, etwa ihrem Geschwindigkeitsmenü, behält Global Speed sie bei, statt sie zurückzusetzen. Funktioniert nicht mit dem Geistermodus.",
 			"widget": {
 				"option": "Kreis-Widget anzeigen",
 				"optionTooltip": "Ein Kreis-Widget wird angezeigt, während Videos sichtbar sind.\n - Ziehe nach links/rechts, um im Video zu spulen.\n - Ziehe nach oben/unten, um die Wiedergabegeschwindigkeit anzupassen.",

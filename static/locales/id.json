@@ -332,6 +332,8 @@
 			"speedSlider": "Tampilkan penggeser kecepatan",
 			"textSize": "Ukuran teks",
 			"speedPresets": "Preset kecepatan",
+			"followSiteSpeed": "Ikuti perubahan kecepatan situs web",
+			"followSiteSpeedTooltip": "Saat Anda mengubah kecepatan dengan kontrol situs web itu sendiri, seperti menu kecepatannya, Global Speed mempertahankan kecepatan itu alih-alih mengembalikannya. Tidak berfungsi dengan Mode hantu.",
 			"widget": {
 				"option": "Tampilkan widget lingkaran",
 				"optionTooltip": "Widget lingkaran akan ditampilkan saat video terlihat.\n - Seret kiri/kanan untuk menggeser posisi video.\n - Seret atas/bawah untuk menyesuaikan kecepatan pemutaran.",

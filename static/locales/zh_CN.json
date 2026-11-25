@@ -334,6 +334,8 @@
 			"speedSlider": "显示速度滑块",
 			"textSize": "文字大小",
 			"speedPresets": "速度预设",
+			"followSiteSpeed": "跟随网站的倍速更改",
+			"followSiteSpeedTooltip": "当你使用网站自己的控件（例如其倍速菜单）更改速度时，Global Speed 会保留该速度，而不是改回去。不适用于幽灵模式。",
 			"widget": {
 				"option": "显示圆形小部件",
 				"optionTooltip": "视频可见时将显示圆形小部件。\n - 向左/右拖动以跳转视频进度。\n - 向上/下拖动以调整播放速度。",

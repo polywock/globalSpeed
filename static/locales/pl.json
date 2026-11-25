@@ -333,6 +333,8 @@
 			"speedSlider": "Pokaż suwak prędkości",
 			"textSize": "Rozmiar tekstu",
 			"speedPresets": "Ustawienia wstępne prędkości",
+			"followSiteSpeed": "Stosuj zmiany prędkości ze strony",
+			"followSiteSpeedTooltip": "Gdy zmienisz prędkość własnymi elementami sterującymi strony, np. jej menu prędkości, Global Speed zachowa tę prędkość zamiast ją cofać. Nie działa w trybie ducha.",
 			"widget": {
 				"option": "Pokaż okrągły widżet",
 				"optionTooltip": "Okrągły widżet będzie widoczny, gdy filmy są widoczne.\n - Przeciągnij w lewo/prawo, aby przewinąć wideo.\n - Przeciągnij w górę/dół, aby dostosować szybkość odtwarzania.",

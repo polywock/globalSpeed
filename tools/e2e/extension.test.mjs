@@ -147,6 +147,42 @@ test("on YouTube, caption sync doesn't re-run while nothing changes", async () =
 	assert.equal(syncs, 0, `caption sync ran ${syncs} times in 3 idle seconds`)
 })
 
+test("with Follow website speed changes, a speed picked from the site's own menu or slider is kept", async () => {
+	await ext.setStorage({ "g:followSiteSpeed": true })
+	try {
+		const { page, frame } = await open("/site-speed.html")
+		await page.click("#speed")
+		await waitFor(async () => (await ext.storage(["g:speed"]))["g:speed"] === 1.5, { message: "speed saved as 1.5" })
+		await sleep(1500)
+		assert.equal(await mediaProp(frame, "playbackRate"), 1.5)
+		// A click near the slider's right end picks 2x.
+		const box = await page.locator("#slider").boundingBox()
+		await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2)
+		await waitFor(async () => (await ext.storage(["g:speed"]))["g:speed"] === 2, { message: "speed saved as 2" })
+	} finally {
+		await ext.setStorage({ "g:followSiteSpeed": null })
+	}
+})
+
+test("with Follow website speed changes, a rate change without a click is reverted", async () => {
+	await ext.setStorage({ "g:followSiteSpeed": true })
+	try {
+		const { page, frame } = await open("/site-speed.html")
+		await page.evaluate(() => window.siteSetsRate(2))
+		await waitFor(async () => (await mediaProp(frame, "playbackRate")) === 1, { message: "reverted to 1 after a site reset" })
+		assert.equal((await ext.storage(["g:speed"]))["g:speed"], 1)
+	} finally {
+		await ext.setStorage({ "g:followSiteSpeed": null })
+	}
+})
+
+test("without Follow website speed changes, the site's own speed menu is overridden", async () => {
+	const { page, frame } = await open("/site-speed.html")
+	await page.click("#speed")
+	await waitFor(async () => (await mediaProp(frame, "playbackRate")) === 1, { message: "reverted to 1" })
+	assert.equal((await ext.storage(["g:speed"]))["g:speed"], 1)
+})
+
 test("a browser-level shortcut (chrome.commands) changes the speed", async () => {
 	const { page, frame } = await open("/video.html")
 	const speedUp = { id: "e2e-browser", command: "speed", enabled: true, greedy: true, adjustMode: 2, valueNumber: 0.25, globalKey: "commandB" }

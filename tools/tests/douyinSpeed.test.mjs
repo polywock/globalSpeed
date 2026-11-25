@@ -162,7 +162,7 @@ function syncEnv({ douyin = true, initialized = true } = {}) {
 	const { SpeedSync } = load(
 		"src/contentScript/isolated/SpeedSync.ts",
 		{
-			"@/globalVar": { gvar: { os: { stratumServer: server, mediaTower: tower } } },
+			"@/globalVar": { gvar: { os: { stratumServer: server, mediaTower: tower, eListen: { clickCbs: { add() {}, delete() {} } } } } },
 			"@/utils/configUtils": { conformSpeed: (speed) => Math.max(0.07, Math.min(16, Math.round(speed * 100) / 100)) },
 			"@/utils/helper": { between: (a, b, value) => value >= a && value <= b },
 			"./utils/siteAdapters/douyin": { IS_DOUYIN: douyin },

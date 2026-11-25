@@ -36,6 +36,8 @@ declare global {
 		gsRateCounter?: { time: number; count: number }
 		gsRateViolations?: number
 		gsRateBanned?: boolean
+		/** The rate the extension last applied, so a different one is known to come from the page. */
+		gsAppliedRate?: number
 		gsLiveLocked?: boolean
 		gsLive?: boolean
 		gsFpsSum?: number
@@ -95,6 +97,8 @@ export type State = {
 	circleInit?: CircleInit
 	pageDrawInit?: PageDrawInit
 	holdToSpeed?: number
+	/** Adopt a speed the website sets with its own controls, instead of reverting it. */
+	followSiteSpeed?: boolean
 	longPressThreshold?: number
 	doubleTapThreshold?: number
 	sawEnableShortcutOverlayCount?: number

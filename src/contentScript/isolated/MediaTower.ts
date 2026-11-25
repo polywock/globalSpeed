@@ -266,6 +266,7 @@ export class MediaTower {
 
 		if (e.type === "ratechange") {
 			gvar.ghostMode && e.stopImmediatePropagation()
+			this.handleRateChange(elem)
 			delete (e.target as HTMLMediaElement).gsFpsCount
 			delete (e.target as HTMLMediaElement).gsFpsSum
 			// this.playbackChangeCallbacks.forEach(cb => cb())
@@ -335,6 +336,15 @@ export class MediaTower {
 				event,
 			)
 		})
+	}
+	/**
+	 * Hands a rate the page set itself to "Follow website speed changes". Rates the extension applied are
+	 * ignored, as is the browser's reset when a new source loads. Ghost Mode hides page changes entirely.
+	 */
+	private handleRateChange = (elem: HTMLMediaElement) => {
+		if (gvar.ghostMode || elem.readyState === HTMLMediaElement.HAVE_NOTHING || elem.gsAppliedRate == null) return
+		if (Math.abs(elem.playbackRate - elem.gsAppliedRate) < 0.001) return
+		gvar.os.speedSync.adoptSiteSpeed(elem.playbackRate)
 	}
 	applySpeedToAll = (speed: number, freePitch: boolean) => {
 		if (!speed) return

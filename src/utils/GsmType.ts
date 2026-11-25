@@ -643,6 +643,10 @@ export type Gsm = {
 			textSize: string
 			/** Speed presets */
 			speedPresets: string
+			/** Follow website speed changes */
+			followSiteSpeed: string
+			/** When you change the speed with a website's own controls, such as its speed menu, Global Speed keeps that speed instead of changing it back. Doesn't work with Ghost mode. */
+			followSiteSpeedTooltip: string
 			widget: {
 				/** Show circle widget */
 				option: string

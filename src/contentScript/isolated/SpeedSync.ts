@@ -11,6 +11,7 @@ export class SpeedSync {
 	holdToSpeed: number
 	holdToSpeedForKeyboard: number
 	speedClient?: SubscribeView
+	followSiteSpeed?: boolean
 	pointerDownAt: number
 	keyDownAt: number
 	private douyinSpeed: number | null = null
@@ -23,6 +24,7 @@ export class SpeedSync {
 		window.addEventListener("pointercancel", this.handlePointerCancel, { capture: true, passive: true })
 		document.addEventListener("pointerleave", this.clearPointerDown, { capture: true, passive: true })
 		window.addEventListener("keyup", this.handleKeyUp, { capture: true })
+		gvar.os.eListen.clickCbs.add(this.handleClick)
 		IS_YOUTUBE && gvar.os.stratumServer.msgCbs.add(this.handleServerMessage)
 	}
 	release = () => {
@@ -40,6 +42,7 @@ export class SpeedSync {
 		window.removeEventListener("pointercancel", this.handlePointerCancel, true)
 		document.removeEventListener("pointerleave", this.clearPointerDown, true)
 		window.removeEventListener("keyup", this.handleKeyUp, true)
+		gvar.os.eListen.clickCbs.delete(this.handleClick)
 	}
 	update = () => {
 		if (this.latest) {
@@ -138,6 +141,26 @@ export class SpeedSync {
 		}
 		this.realize()
 	}
+	/** When the user last clicked. Slider drags end in a click too, which covers speed sliders like YouTube's. */
+	private lastClickAt = 0
+	handleClick = () => {
+		this.lastClickAt = Date.now()
+	}
+	/**
+	 * With "Follow website speed changes", a rate the page set right after a click, such as from its speed
+	 * menu, becomes the speed. Without a click it's the site resetting the rate, which the extension reverts.
+	 */
+	adoptSiteSpeed = (rate: number) => {
+		if (!this.followSiteSpeed || !this.latest || !this.speedClient) return
+		if (Date.now() - this.lastClickAt > SITE_SPEED_CLICK_WINDOW) return
+		// During a hold the applied rate is temporary, so a page change then is ambiguous.
+		if (this.pointerDownActive() || this.keyDownActive()) return
+		const speed = conformSpeed(rate)
+		if (speed === conformSpeed(this.latest.speed)) return
+		// Locally first, so the per-second re-apply doesn't revert it before storage catches up.
+		this.latest = { ...this.latest, speed }
+		this.speedClient.push({ speed })
+	}
 	handleKeyUp = () => {
 		// Only a held temporary-speed key changes anything on release.
 		if (this.keyDownAt == null) return
@@ -177,6 +200,9 @@ export class SpeedSync {
 		}
 	}
 }
+
+/** How soon after a click a page rate change counts as the user's choice, in ms. */
+const SITE_SPEED_CLICK_WINDOW = 1000
 
 const PROHIBITED_TYPES = new Set(["INPUT", "BUTTON", "TEXTAREA"])
 const PROHIBITED_ROLES = new Set(["slider", "button", "togglebutton", "menuitem", "tab"])

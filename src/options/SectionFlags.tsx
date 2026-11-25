@@ -65,6 +65,7 @@ export function SectionFlags(props: {}) {
 		virtualInput: true,
 		circleWidget: true,
 		holdToSpeed: true,
+		followSiteSpeed: true,
 		longPressThreshold: true,
 		doubleTapThreshold: true,
 		pageKeybinds: true,
@@ -443,6 +444,19 @@ export function SectionFlags(props: {}) {
 						<OptionField>
 							<span>{gvar.gsm.options.flags.speedPresets}</span>
 							<GearIcon className="text-foreground" onClick={(e) => setShowPresetModal(true)} />
+						</OptionField>
+
+						{/* Follow website speed changes */}
+						<OptionField>
+							<OptionFieldLabel>
+								<span>{gvar.gsm.options.flags.followSiteSpeed}</span>
+								<RegularTooltip title={gvar.gsm.options.flags.followSiteSpeedTooltip} align="right" />
+							</OptionFieldLabel>
+							<Toggle
+								aria-label={gvar.gsm.options.flags.followSiteSpeed}
+								value={!!view.followSiteSpeed}
+								onChange={(v) => setView({ followSiteSpeed: v || null })}
+							/>
 						</OptionField>
 
 						{/* Show badge */}

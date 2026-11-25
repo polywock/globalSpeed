@@ -334,6 +334,8 @@
 			"speedSlider": "Hız kaydırıcısını göster",
 			"textSize": "Metin boyutu",
 			"speedPresets": "Hız ön ayarları",
+			"followSiteSpeed": "Web sitesinin hız değişikliklerini izle",
+			"followSiteSpeedTooltip": "Hızı bir web sitesinin kendi kontrolleriyle, örneğin hız menüsüyle değiştirdiğinizde Global Speed onu geri almak yerine bu hızı korur. Hayalet modu ile çalışmaz.",
 			"widget": {
 				"option": "Daire widget'ını göster",
 				"optionTooltip": "Videolar görünürken bir daire widget'ı gösterilecektir.\n - Videoyu ileri/geri almak için sola/sağa sürükleyin.\n - Oynatma hızını ayarlamak için yukarı/aşağı sürükleyin.",
