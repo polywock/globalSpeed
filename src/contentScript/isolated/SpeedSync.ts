@@ -24,7 +24,11 @@ export class SpeedSync {
 		window.addEventListener("pointercancel", this.handlePointerCancel, { capture: true, passive: true })
 		document.addEventListener("pointerleave", this.clearPointerDown, { capture: true, passive: true })
 		window.addEventListener("keyup", this.handleKeyUp, { capture: true })
-		gvar.os.eListen.clickCbs.add(this.handleClick)
+		gvar.os.eListen.pointerDownCbs.add(this.handleGesture)
+		gvar.os.eListen.pointerUpCbs.add(this.handleGesture)
+		gvar.os.eListen.clickCbs.add(this.handleGesture)
+		gvar.os.eListen.keyDownCbs.add(this.handleGesture)
+		gvar.os.stratumServer.msgCbs.add(this.handleSiteRate)
 		IS_YOUTUBE && gvar.os.stratumServer.msgCbs.add(this.handleServerMessage)
 	}
 	release = () => {
@@ -42,7 +46,11 @@ export class SpeedSync {
 		window.removeEventListener("pointercancel", this.handlePointerCancel, true)
 		document.removeEventListener("pointerleave", this.clearPointerDown, true)
 		window.removeEventListener("keyup", this.handleKeyUp, true)
-		gvar.os.eListen.clickCbs.delete(this.handleClick)
+		gvar.os.eListen.pointerDownCbs.delete(this.handleGesture)
+		gvar.os.eListen.pointerUpCbs.delete(this.handleGesture)
+		gvar.os.eListen.clickCbs.delete(this.handleGesture)
+		gvar.os.eListen.keyDownCbs.delete(this.handleGesture)
+		gvar.os.stratumServer.msgCbs.delete(this.handleSiteRate)
 	}
 	update = () => {
 		if (this.latest) {
@@ -141,18 +149,27 @@ export class SpeedSync {
 		}
 		this.realize()
 	}
-	/** When the user last clicked. Slider drags end in a click too, which covers speed sliders like YouTube's. */
-	private lastClickAt = 0
-	handleClick = () => {
-		this.lastClickAt = Date.now()
+	/**
+	 * When the user last pressed or released a pointer, clicked or pressed a key. Clicks alone miss sites that
+	 * act on pointerdown, slider drags released off the slider, and the site's own speed shortcuts, like
+	 * YouTube's Shift + > and Shift + <.
+	 */
+	private lastGestureAt = 0
+	private handleGesture = (e: Event) => {
+		if (e.isTrusted) this.lastGestureAt = Date.now()
 	}
 	/**
-	 * With "Follow website speed changes", a rate the page set right after a click, such as from its speed
-	 * menu, becomes the speed. Without a click it's the site resetting the rate, which the extension reverts.
+	 * With "Website or extension", a rate the page set right after a user gesture, such as from its speed menu,
+	 * becomes the speed. Without a gesture it's the site resetting the rate, which the extension reverts.
 	 */
-	adoptSiteSpeed = (rate: number) => {
+	adoptSiteSpeed = (rate: number, elem?: HTMLMediaElement) => {
 		if (!this.followSiteSpeed || !this.latest || !this.speedClient) return
-		if (Date.now() - this.lastClickAt > SITE_SPEED_CLICK_WINDOW) return
+		const now = Date.now()
+		if (now - this.lastGestureAt > SITE_SPEED_GESTURE_WINDOW) return
+		// A site applies its own saved speed as a new video loads, often right after the click that opened it.
+		// Ghost Mode doesn't say which media the page changed, so any recent load counts.
+		const media = elem ? [elem] : gvar.os.mediaTower.media
+		for (const m of media) if (now - (m.gsLoadedAt ?? 0) < SITE_SPEED_LOAD_PAUSE) return
 		// During a hold the applied rate is temporary, so a page change then is ambiguous.
 		if (this.pointerDownActive() || this.keyDownActive()) return
 		const speed = conformSpeed(rate)
@@ -160,6 +177,10 @@ export class SpeedSync {
 		// Locally first, so the per-second re-apply doesn't revert it before storage catches up.
 		this.latest = { ...this.latest, speed }
 		this.speedClient.push({ speed })
+	}
+	/** In Ghost mode the page's own rate changes never reach the media, so the main world reports them. */
+	private handleSiteRate = (data: { type?: string; value?: number }) => {
+		if (data?.type === "SITE_RATE" && typeof data.value === "number") this.adoptSiteSpeed(data.value)
 	}
 	handleKeyUp = () => {
 		// Only a held temporary-speed key changes anything on release.
@@ -201,8 +222,11 @@ export class SpeedSync {
 	}
 }
 
-/** How soon after a click a page rate change counts as the user's choice, in ms. */
-const SITE_SPEED_CLICK_WINDOW = 1000
+/** How soon after a user gesture a page rate change counts as the user's choice, in ms. */
+const SITE_SPEED_GESTURE_WINDOW = 250
+
+/** How long after media loads a new source its rate changes are treated as the site's reset, in ms. */
+const SITE_SPEED_LOAD_PAUSE = 2000
 
 const PROHIBITED_TYPES = new Set(["INPUT", "BUTTON", "TEXTAREA"])
 const PROHIBITED_ROLES = new Set(["slider", "button", "togglebutton", "menuitem", "tab"])

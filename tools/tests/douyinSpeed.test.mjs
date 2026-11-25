@@ -155,14 +155,24 @@ function syncEnv({ douyin = true, initialized = true } = {}) {
 	const messages = []
 	const intervals = new Map()
 	const timeouts = []
-	const server = { initialized, initCbs: new Set(), send: (msg) => messages.push(msg) }
+	const server = { initialized, initCbs: new Set(), msgCbs: new Set(), send: (msg) => messages.push(msg) }
 	const tower = { forceSpeedCallbacks: new Set(), applySpeedToAll() {}, media: { isEmpty: () => true } }
 	const events = { addEventListener() {}, removeEventListener() {} }
 	let id = 0
 	const { SpeedSync } = load(
 		"src/contentScript/isolated/SpeedSync.ts",
 		{
-			"@/globalVar": { gvar: { os: { stratumServer: server, mediaTower: tower, eListen: { clickCbs: { add() {}, delete() {} } } } } },
+			"@/globalVar": {
+				gvar: {
+					os: {
+						stratumServer: server,
+						mediaTower: tower,
+						eListen: Object.fromEntries(
+							["pointerDownCbs", "pointerUpCbs", "clickCbs", "keyDownCbs"].map((k) => [k, { add() {}, delete() {} }]),
+						),
+					},
+				},
+			},
 			"@/utils/configUtils": { conformSpeed: (speed) => Math.max(0.07, Math.min(16, Math.round(speed * 100) / 100)) },
 			"@/utils/helper": { between: (a, b, value) => value >= a && value <= b },
 			"./utils/siteAdapters/douyin": { IS_DOUYIN: douyin },

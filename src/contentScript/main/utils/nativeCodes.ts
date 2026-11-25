@@ -22,6 +22,7 @@ export const native = {
 	WeakSet,
 	ShadowRoot,
 	HTMLMediaElement,
+	readyState: Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "readyState").get,
 	CustomEvent,
 	JSON: {
 		parse: JSON.parse,

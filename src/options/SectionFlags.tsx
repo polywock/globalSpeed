@@ -1,5 +1,6 @@
 import { ComponentPropsWithoutRef, useEffect, useMemo, useState } from "react"
 import { GoX } from "react-icons/go"
+import { DescribedSelect } from "@/comps/DescribedSelect"
 import { GearIcon } from "@/comps/GearIcon"
 import { Minmax } from "@/comps/Minmax"
 import { NumericInput } from "@/comps/NumericInput"
@@ -65,7 +66,7 @@ export function SectionFlags(props: {}) {
 		virtualInput: true,
 		circleWidget: true,
 		holdToSpeed: true,
-		followSiteSpeed: true,
+		allowSiteSpeed: true,
 		longPressThreshold: true,
 		doubleTapThreshold: true,
 		pageKeybinds: true,
@@ -314,6 +315,28 @@ export function SectionFlags(props: {}) {
 					</OptionField>
 				)}
 
+				{/* Speed control: whether the website's own controls can change the speed too */}
+				<OptionField>
+					<OptionFieldLabel>
+						<span>{gvar.gsm.options.flags.speedControl}</span>
+						<RegularTooltip title={gvar.gsm.options.flags.speedControlTooltip} align="right" />
+					</OptionFieldLabel>
+					<DescribedSelect
+						aria-label={gvar.gsm.options.flags.speedControl}
+						value={view.allowSiteSpeed ? "website" : "extension"}
+						onChanged={(v) => setView({ allowSiteSpeed: v === "website" || null })}
+						// The default comes first.
+						options={[
+							{ key: "extension", label: gvar.gsm.options.flags.extensionOnly, description: gvar.gsm.options.flags.extensionOnlyDescription },
+							{
+								key: "website",
+								label: gvar.gsm.options.flags.websiteOrExtension,
+								description: gvar.gsm.options.flags.websiteOrExtensionDescription,
+							},
+						]}
+					/>
+				</OptionField>
+
 				{/* Ghost mode */}
 				<OptionField>
 					<OptionFieldLabel>
@@ -446,19 +469,6 @@ export function SectionFlags(props: {}) {
 							<GearIcon className="text-foreground" onClick={(e) => setShowPresetModal(true)} />
 						</OptionField>
 
-						{/* Follow website speed changes */}
-						<OptionField>
-							<OptionFieldLabel>
-								<span>{gvar.gsm.options.flags.followSiteSpeed}</span>
-								<RegularTooltip title={gvar.gsm.options.flags.followSiteSpeedTooltip} align="right" />
-							</OptionFieldLabel>
-							<Toggle
-								aria-label={gvar.gsm.options.flags.followSiteSpeed}
-								value={!!view.followSiteSpeed}
-								onChange={(v) => setView({ followSiteSpeed: v || null })}
-							/>
-						</OptionField>
-
 						{/* Show badge */}
 						{!isMobile() && (
 							<OptionField>
@@ -484,15 +494,15 @@ export function SectionFlags(props: {}) {
 										<span>{gvar.gsm.options.flags.keyboardInput}</span>
 										<RegularTooltip title={gvar.gsm.options.flags.keyboardInputTooltip} align="right" />
 									</OptionFieldLabel>
-									<Select
+									<DescribedSelect
 										aria-label={gvar.gsm.options.flags.keyboardInput}
 										value={view.virtualInput ? "v" : "q"}
 										onChanged={(newValue) => {
 											setView({ virtualInput: newValue === "v" })
 										}}
 										options={[
-											{ key: "q", value: gvar.gsm.options.flags.qwerty },
-											{ key: "v", value: gvar.gsm.options.flags.virtual },
+											{ key: "q", label: gvar.gsm.options.flags.qwerty, description: gvar.gsm.options.flags.qwertyDescription },
+											{ key: "v", label: gvar.gsm.options.flags.virtual, description: gvar.gsm.options.flags.virtualDescription },
 										]}
 									/>
 								</OptionField>

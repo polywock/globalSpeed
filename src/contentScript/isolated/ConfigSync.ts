@@ -62,6 +62,7 @@ export class ConfigSync {
 		{
 			ghostMode: true,
 			ghostModeUrlCondition: true,
+			allowSiteSpeed: true,
 			enabled: true,
 			superDisable: true,
 			latestViaShortcut: true,
@@ -70,7 +71,6 @@ export class ConfigSync {
 			circleWidget: true,
 			circleInit: true,
 			holdToSpeed: true,
-			followSiteSpeed: true,
 			longPressThreshold: true,
 			doubleTapThreshold: true,
 		},
@@ -190,7 +190,7 @@ export class ConfigSync {
 		}
 
 		gvar.os.speedSync.holdToSpeed = view.holdToSpeed
-		gvar.os.speedSync.followSiteSpeed = !!view.followSiteSpeed
+		gvar.os.speedSync.followSiteSpeed = !!view.allowSiteSpeed
 
 		if (enabled) {
 			this.fxSync = this.fxSync ?? new FxSync()

@@ -136,9 +136,21 @@ class GhostMode {
 							self.ogDesc[key].set.call(this, newValue)
 						}
 						try {
+							const previous = native.map.get.call(coherence, this)
 							let output = ogDesc.set.call(self.active ? self.dummyAudio : this, newValue)
 							let rate = ogDesc.get.call(self.active ? self.dummyAudio : this)
 							native.map.set.call(coherence, this, rate)
+							// Ghost keeps the page's change off the real media, so tell the isolated world, which applies
+							// it when the user allows website speed changes and just used the site's controls. Changes
+							// before the media has loaded anything are the site's reset for a new video.
+							if (
+								self.active &&
+								key === "playbackRate" &&
+								rate !== previous &&
+								this instanceof native.HTMLMediaElement &&
+								native.readyState.call(this)
+							)
+								client?.send({ type: "SITE_RATE", value: rate })
 							return output
 						} catch (err) {
 							throw err

@@ -38,6 +38,8 @@ declare global {
 		gsRateBanned?: boolean
 		/** The rate the extension last applied, so a different one is known to come from the page. */
 		gsAppliedRate?: number
+		/** When the media last loaded a new source's metadata. Sites apply their own saved speed around then. */
+		gsLoadedAt?: number
 		gsLiveLocked?: boolean
 		gsLive?: boolean
 		gsFpsSum?: number
@@ -76,6 +78,8 @@ export type State = {
 	websitesAddedToUrlConditionsExclusion?: string[]
 	ghostMode?: boolean
 	ghostModeUrlCondition?: URLCondition
+	/** Let a speed the user picks with a website's own controls stick, instead of the extension reverting it. */
+	allowSiteSpeed?: boolean
 	rules?: URLRule[]
 	indicatorInit?: IndicatorInit
 	superDisable?: boolean
@@ -97,8 +101,6 @@ export type State = {
 	circleInit?: CircleInit
 	pageDrawInit?: PageDrawInit
 	holdToSpeed?: number
-	/** Adopt a speed the website sets with its own controls, instead of reverting it. */
-	followSiteSpeed?: boolean
 	longPressThreshold?: number
 	doubleTapThreshold?: number
 	sawEnableShortcutOverlayCount?: number
@@ -232,16 +234,7 @@ export type EqSettings = {
 
 export type FrequencyFilterType = "lowpass" | "highpass" | "bandpass" | "notch" | "lowshelf" | "highshelf"
 
-export type AudioEffectType =
-	| "eq"
-	| "freqFilter"
-	| "compressor"
-	| "delay"
-	| "reverb"
-	| "modulation"
-	| "distortion"
-	| "pan"
-	| "width"
+export type AudioEffectType = "eq" | "freqFilter" | "compressor" | "delay" | "reverb" | "modulation" | "distortion" | "pan" | "width"
 
 /** One step of the audio chain. Effects run in list order, after pitch. Only the fields of its type are set. */
 export type AudioEffect = {

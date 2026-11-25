@@ -627,12 +627,16 @@ export type Gsm = {
 			customContextTooltip: string
 			/** Keyboard input */
 			keyboardInput: string
-			/** Consider switching to Virtual input mode if using a virtual keyboard or a non-QWERTY layout keyboard. This only applies to future shortcut changes and existing shortcuts won't be affected. */
+			/** How new shortcuts record their keys. Shortcuts you've already set aren't affected. */
 			keyboardInputTooltip: string
 			/** QWERTY layout */
 			qwerty: string
+			/** Shortcuts use the key's position on a QWERTY layout keyboard. */
+			qwertyDescription: string
 			/** Virtual */
 			virtual: string
+			/** Shortcuts use the character the key types. Best for virtual keyboards and non-QWERTY layouts. */
+			virtualDescription: string
 			/** Grant permission */
 			grantPermission: string
 			/** To enable full functionality, including embed video support, this permission must be enabled. For limited functionality, you can enable on a site-by-site basis by right clicking the toolbar icon. */
@@ -643,10 +647,6 @@ export type Gsm = {
 			textSize: string
 			/** Speed presets */
 			speedPresets: string
-			/** Follow website speed changes */
-			followSiteSpeed: string
-			/** When you change the speed with a website's own controls, such as its speed menu, Global Speed keeps that speed instead of changing it back. Doesn't work with Ghost mode. */
-			followSiteSpeedTooltip: string
 			widget: {
 				/** Show circle widget */
 				option: string
@@ -693,6 +693,18 @@ export type Gsm = {
 			doubleTapThreshold: string
 			/** Double-tap window in seconds. The second tap must land within this time */
 			doubleTapThresholdTooltip: string
+			/** Speed control */
+			speedControl: string
+			/** How Global Speed handles a website's own speed controls. */
+			speedControlTooltip: string
+			/** Website or extension */
+			websiteOrExtension: string
+			/** You can also change speed with the website's own controls, like its speed menu. */
+			websiteOrExtensionDescription: string
+			/** Extension only */
+			extensionOnly: string
+			/** You can only change speed through Global Speed's menu or shortcuts. */
+			extensionOnlyDescription: string
 		}
 		editor: {
 			/** Page Shortcuts */

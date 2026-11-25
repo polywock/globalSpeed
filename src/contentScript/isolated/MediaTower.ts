@@ -259,6 +259,7 @@ export class MediaTower {
 		if (!elem || !(elem instanceof HTMLMediaElement)) return
 
 		if (EVENTS_LAST_PLAYED.has(e.type)) elem.gsLastPlayed = Date.now()
+		if (e.type === "loadedmetadata") elem.gsLoadedAt = Date.now()
 		if (e.type === "play") this.circlePlayOrder.set(elem, ++this.circlePlayCounter)
 		this.processMedia(elem)
 		this.queueUpdate()
@@ -344,7 +345,7 @@ export class MediaTower {
 	private handleRateChange = (elem: HTMLMediaElement) => {
 		if (gvar.ghostMode || elem.readyState === HTMLMediaElement.HAVE_NOTHING || elem.gsAppliedRate == null) return
 		if (Math.abs(elem.playbackRate - elem.gsAppliedRate) < 0.001) return
-		gvar.os.speedSync.adoptSiteSpeed(elem.playbackRate)
+		gvar.os.speedSync.adoptSiteSpeed(elem.playbackRate, elem)
 	}
 	applySpeedToAll = (speed: number, freePitch: boolean) => {
 		if (!speed) return

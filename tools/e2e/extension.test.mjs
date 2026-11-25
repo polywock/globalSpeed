@@ -147,10 +147,12 @@ test("on YouTube, caption sync doesn't re-run while nothing changes", async () =
 	assert.equal(syncs, 0, `caption sync ran ${syncs} times in 3 idle seconds`)
 })
 
-test("with Follow website speed changes, a speed picked from the site's own menu or slider is kept", async () => {
-	await ext.setStorage({ "g:followSiteSpeed": true })
+test("with Website or extension, a speed picked from the site's own menu, slider or shortcut is kept", async () => {
+	await ext.setStorage({ "g:allowSiteSpeed": true })
 	try {
 		const { page, frame } = await open("/site-speed.html")
+		// Rate changes right after the media loads are taken as the site's reset, so wait that out.
+		await sleep(2000)
 		await page.click("#speed")
 		await waitFor(async () => (await ext.storage(["g:speed"]))["g:speed"] === 1.5, { message: "speed saved as 1.5" })
 		await sleep(1500)
@@ -159,28 +161,97 @@ test("with Follow website speed changes, a speed picked from the site's own menu
 		const box = await page.locator("#slider").boundingBox()
 		await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2)
 		await waitFor(async () => (await ext.storage(["g:speed"]))["g:speed"] === 2, { message: "speed saved as 2" })
+		// Each gesture below must count on its own, so let the previous one age out of the window first.
+		await sleep(300)
+		// A control that acts on press changes the rate before the click arrives.
+		const press = await page.locator("#speed-press").boundingBox()
+		await page.mouse.move(press.x + press.width / 2, press.y + press.height / 2)
+		await page.mouse.down()
+		await sleep(300)
+		await page.mouse.up()
+		await waitFor(async () => (await ext.storage(["g:speed"]))["g:speed"] === 0.75, { message: "speed saved as 0.75" })
+		// The site's own keyboard shortcut.
+		await sleep(300)
+		await page.keyboard.press("Shift+Period")
+		await waitFor(async () => (await ext.storage(["g:speed"]))["g:speed"] === 1.75, { message: "speed saved as 1.75" })
+		await sleep(1500)
+		assert.equal(await mediaProp(frame, "playbackRate"), 1.75)
 	} finally {
-		await ext.setStorage({ "g:followSiteSpeed": null })
+		await ext.setStorage({ "g:allowSiteSpeed": null })
 	}
 })
 
-test("with Follow website speed changes, a rate change without a click is reverted", async () => {
-	await ext.setStorage({ "g:followSiteSpeed": true })
+test("with Website or extension, a rate change without a user gesture is reverted", async () => {
+	await ext.setStorage({ "g:allowSiteSpeed": true })
 	try {
 		const { page, frame } = await open("/site-speed.html")
 		await page.evaluate(() => window.siteSetsRate(2))
 		await waitFor(async () => (await mediaProp(frame, "playbackRate")) === 1, { message: "reverted to 1 after a site reset" })
 		assert.equal((await ext.storage(["g:speed"]))["g:speed"], 1)
 	} finally {
-		await ext.setStorage({ "g:followSiteSpeed": null })
+		await ext.setStorage({ "g:allowSiteSpeed": null })
 	}
 })
 
-test("without Follow website speed changes, the site's own speed menu is overridden", async () => {
+test("with Website or extension, the site's saved speed applied as a new video loads is reverted", async () => {
+	await ext.setStorage({ "g:allowSiteSpeed": true })
+	try {
+		const { page, frame } = await open("/site-speed.html")
+		await page.click("#next")
+		await waitFor(async () => (await mediaProp(frame, "currentSrc")).endsWith("?next"), { message: "next video loaded" })
+		await waitFor(async () => (await mediaProp(frame, "playbackRate")) === 1, { message: "reverted to 1" })
+		assert.equal((await ext.storage(["g:speed"]))["g:speed"], 1)
+	} finally {
+		await ext.setStorage({ "g:allowSiteSpeed": null })
+	}
+})
+
+test("with Extension only, the site's own speed menu is overridden", async () => {
 	const { page, frame } = await open("/site-speed.html")
 	await page.click("#speed")
 	await waitFor(async () => (await mediaProp(frame, "playbackRate")) === 1, { message: "reverted to 1" })
 	assert.equal((await ext.storage(["g:speed"]))["g:speed"], 1)
+})
+
+test("in Ghost mode, the page sees 1x while the media plays at the extension's speed", async () => {
+	await ext.setStorage({ "g:ghostMode": true, "g:speed": 1.5 })
+	try {
+		const { frame } = await open("/video.html")
+		await sleep(500)
+		assert.equal(await mediaProp(frame, "playbackRate"), 1)
+		// The page's reading is faked, so measure how fast the media actually advances.
+		const advance = await frame.evaluate(async () => {
+			const media = window.getMedia()
+			const start = media.currentTime
+			await new Promise((ok) => setTimeout(ok, 1000))
+			return media.currentTime - start
+		})
+		assert.ok(advance > 1.3, `media advanced ${advance}s in 1s`)
+	} finally {
+		await ext.setStorage({ "g:ghostMode": null })
+	}
+})
+
+test("in Ghost mode with Website or extension, a speed picked from the site's menu applies while staying hidden", async () => {
+	await ext.setStorage({ "g:ghostMode": true, "g:allowSiteSpeed": true })
+	try {
+		const { page, frame } = await open("/site-speed.html")
+		// Rate changes right after the media loads are taken as the site's reset, so wait that out.
+		await sleep(2000)
+		await page.click("#speed")
+		await waitFor(async () => (await ext.storage(["g:speed"]))["g:speed"] === 1.5, { message: "speed saved as 1.5" })
+		// The page reads back its own choice, while the media really plays at it.
+		assert.equal(await mediaProp(frame, "playbackRate"), 1.5)
+		const advance = await frame.evaluate(async () => {
+			const media = window.getMedia()
+			const start = media.currentTime
+			await new Promise((ok) => setTimeout(ok, 1000))
+			return media.currentTime - start
+		})
+		assert.ok(advance > 1.3, `media advanced ${advance}s in 1s`)
+	} finally {
+		await ext.setStorage({ "g:ghostMode": null, "g:allowSiteSpeed": null })
+	}
 })
 
 test("a browser-level shortcut (chrome.commands) changes the speed", async () => {
