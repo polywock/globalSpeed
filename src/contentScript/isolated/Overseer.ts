@@ -2,7 +2,7 @@ import type { ItcPanel } from "@/contentScript/itcPanel"
 import type { MediaPicker } from "@/contentScript/mediaPicker"
 import { gvar } from "@/globalVar"
 import { requestTabInfo } from "@/utils/browserUtils"
-import { timeout } from "@/utils/helper"
+import { isDipWindow, timeout, waitForDipWindow } from "@/utils/helper"
 import { fetchView } from "@/utils/state"
 import { ConfigSync } from "./ConfigSync"
 import { MediaTower } from "./MediaTower"
@@ -58,12 +58,12 @@ export class Overseer {
 		}
 	}
 	initAsync = async () => {
-		gvar.tabInfo = await requestTabInfo()
+		gvar.tabInfo = await requestTabInfo(await waitForDipWindow())
 
 		// if failed to get, try again after a few seconds. (firefox sometimes)
 		if (!gvar.tabInfo) {
 			await timeout(3000)
-			gvar.tabInfo = await requestTabInfo()
+			gvar.tabInfo = await requestTabInfo(isDipWindow())
 
 			if (!gvar.tabInfo) return
 		}

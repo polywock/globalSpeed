@@ -16,6 +16,8 @@ export type TabInfo = {
 	url?: string
 	/** For a subframe, the tab's URL as the background last saw it. */
 	topFrameUrl?: string
+	/** The tab whose settings apply. Differs from tabId for a Document PiP window, which uses its opener's. */
+	contextTabId?: number
 }
 
 export function compareFrame(a: TabInfo, b: TabInfo) {
@@ -27,8 +29,9 @@ export function tabToTabInfo(tab: chrome.tabs.Tab): TabInfo {
 	return { tabId: tab.id, frameId: 0, windowId: tab.windowId, url: tab.url }
 }
 
-export function requestTabInfo(): Promise<TabInfo> {
-	return chrome.runtime.sendMessage({ type: "REQUEST_TAB_INFO" })
+/** `dip` says the caller is a Document PiP window, so it gets its opener's tab as `contextTabId`. */
+export function requestTabInfo(dip?: boolean): Promise<TabInfo> {
+	return chrome.runtime.sendMessage({ type: "REQUEST_TAB_INFO", dip } satisfies Messages)
 }
 
 export function requestCreateTab(url: string): Promise<number> {

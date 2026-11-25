@@ -437,11 +437,33 @@ let cachedIsDip: { result: boolean }
 export function isDipWindow() {
 	if (cachedIsDip) return cachedIsDip.result
 	try {
+		// Not known until the page receives its PiP window, so a blank window with an opener isn't cached yet.
+		if (isPendingDipCandidate()) return false
 		cachedIsDip = { result: window.opener.documentPictureInPicture.window === window }
 	} catch {
 		cachedIsDip = { result: false }
 	}
 	return cachedIsDip.result
+}
+
+function isPendingDipCandidate() {
+	return window.top === window && location.href === "about:blank" && !!window.opener && !window.opener.documentPictureInPicture?.window
+}
+
+/**
+ * The content script runs while the browser creates a Document PiP window, before the page receives it, so
+ * isDipWindow() is false at first. A blank window with an opener waits briefly to find out; others don't.
+ */
+export async function waitForDipWindow() {
+	for (let i = 0; i < 20; i++) {
+		try {
+			if (!isPendingDipCandidate()) break
+		} catch {
+			break
+		}
+		await timeout(50)
+	}
+	return isDipWindow()
 }
 
 let cachedDomainResult: { result: ReturnType<typeof parseDomain> }
@@ -558,7 +580,15 @@ function getTopFrameOrigin() {
 }
 
 export function getPracticalRuntimeUrl() {
-	return gvar.isTopFrame ? location.href : gvar.topFrameUrl || getTopFrameOrigin() || location.href || ""
+	if (gvar.isTopFrame) return (isDipWindow() && getOpenerUrl()) || location.href
+	return gvar.topFrameUrl || getTopFrameOrigin() || location.href || ""
+}
+
+/** A Document PiP window is about:blank, but same-origin with the page that opened it. */
+function getOpenerUrl(): string {
+	try {
+		return window.opener.location.href
+	} catch {}
 }
 
 export function walkGetKey(obj: any, keys: string[]): any {

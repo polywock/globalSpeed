@@ -254,6 +254,44 @@ test("in Ghost mode with Website or extension, a speed picked from the site's me
 	}
 })
 
+test("a shortcut pressed in a Document PiP window applies to the pinned page that opened it", async () => {
+	const { page, frame } = await open("/dip.html")
+	const tabId = await ext.tabId(page)
+	// Shortcuts only allowed on the fixture's site, so the PiP window (about:blank) must use its opener's URL.
+	const allowFixture = { id: "e2e", type: "STARTS_WITH", valueStartsWith: server.origin, valueContains: "", valueRegex: "" }
+	const pinOn = { id: "e2e-pin", command: "pin", enabled: true, greedy: true, valueState: "on" }
+	await ext.setStorage({ "g:keybindsUrlCondition": { allowParts: [allowFixture], blockParts: [] }, "g:menuKeybinds": [pinOn] })
+	try {
+		await ext.menuClick("e2e-pin", page)
+		await waitFor(async () => (await ext.storage([`t:${tabId}:isPinned`]))[`t:${tabId}:isPinned`], { message: "tab pinned" })
+
+		const opened = ext.context.waitForEvent("page")
+		await page.click("#pip")
+		const pip = await opened
+		await waitFor(() => pip.evaluate(() => !!document.querySelector("video")), { message: "video moved into PiP" })
+		await sleep(300)
+		// The PiP window is its own tab to the browser; the speed must still go to the pinned page's tab.
+		await pip.keyboard.press("KeyD")
+		await waitFor(async () => (await ext.storage([`t:${tabId}:speed`]))[`t:${tabId}:speed`] === 1.1, { message: "pinned speed 1.1" })
+		await waitFor(async () => (await mediaProp(frame, "playbackRate")) === 1.1, { message: "playbackRate = 1.1" })
+		assert.equal((await ext.storage(["g:speed"]))["g:speed"], 1)
+
+		// A browser-level shortcut while the PiP window is focused, which Chrome reports as the active tab.
+		const speedUp = { id: "e2e-browser", command: "speed", enabled: true, greedy: true, adjustMode: 2, valueNumber: 0.25, globalKey: "commandB" }
+		await ext.setStorage({ "g:browserKeybinds": [speedUp] })
+		await (
+			await ext.worker()
+		).evaluate(async (opener) => {
+			const pipTab = (await chrome.tabs.query({})).find((t) => t.openerTabId === opener && !t.url)
+			await globalThis.gsTest.handleCommand("commandB", pipTab)
+		}, tabId)
+		await waitFor(async () => (await mediaProp(frame, "playbackRate")) === 1.35, { message: "playbackRate = 1.35" })
+		assert.equal((await ext.storage(["g:speed"]))["g:speed"], 1)
+	} finally {
+		await ext.setStorage({ "g:keybindsUrlCondition": null, "g:menuKeybinds": null, "g:browserKeybinds": null })
+	}
+})
+
 test("a browser-level shortcut (chrome.commands) changes the speed", async () => {
 	const { page, frame } = await open("/video.html")
 	const speedUp = { id: "e2e-browser", command: "speed", enabled: true, greedy: true, adjustMode: 2, valueNumber: 0.25, globalKey: "commandB" }

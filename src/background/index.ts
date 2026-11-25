@@ -16,6 +16,7 @@ import { syncContextMenu, syncContextMenuDeb } from "@/utils/contextMenus"
 import { loadGsm } from "@/utils/gsm"
 import { isMobile } from "@/utils/helper"
 import { dumpConfig, fetchView, getKeysByPrefix, PREFIX_SETS, pushView, restoreConfig } from "@/utils/state"
+import { rememberDipOpener, stateTabId, withContextTab } from "./utils/dip"
 import { clearClosed } from "./utils/getAutoMedia"
 import { buildItcInit, ProcessKeybinds, releaseTemporarySpeed, setValue, type SetValueInit } from "./utils/processKeybinds"
 import { handlePromo } from "./utils/promo"
@@ -132,7 +133,7 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 		...rules.map((r) => `s:ro:${tabId}:${r.id}`),
 	])
 
-	chrome.storage.session.remove(`m:scope:${tabId}:0`)
+	chrome.storage.session.remove([`m:scope:${tabId}:0`, `dip:${tabId}`])
 	if (Math.random() > 0.95) clearClosed()
 })
 
@@ -165,9 +166,10 @@ async function processNewTab(tab: chrome.tabs.Tab, view?: StateView, ignorePrevi
 }
 
 async function handleCommand(command: string, tab?: chrome.tabs.Tab) {
+	let tabInfo = tab ? await withContextTab(tabToTabInfo(tab)) : undefined
 	const view = await fetchView(
 		{ enabled: true, superDisable: true, browserKeybinds: true, keybindsUrlCondition: true, latestViaShortcut: true },
-		tab?.id,
+		stateTabId(tabInfo),
 	)
 	if (view.superDisable) return
 
@@ -180,7 +182,7 @@ async function handleCommand(command: string, tab?: chrome.tabs.Tab) {
 	let matches = findMatchingBrowserKeybinds(keybinds, command)
 
 	if (!matches.length) return
-	let tabInfo = tab ? tabToTabInfo(tab) : await getLatestActiveTabInfo()
+	tabInfo = tabInfo ?? (await withContextTab(await getLatestActiveTabInfo()))
 
 	const url = tabInfo?.url || ""
 
@@ -202,7 +204,7 @@ async function handleMenuClick(item: Pick<chrome.contextMenus.OnClickData, "menu
 	const keybinds = (await fetchView({ menuKeybinds: true })).menuKeybinds
 	const matches = findMatchingMenuKeybinds(keybinds, item.menuItemId as string)
 	if (matches.length !== 1) return
-	new ProcessKeybinds([matches[0]], tabToTabInfo(tab), "menuKeybinds")
+	new ProcessKeybinds([matches[0]], await withContextTab(tabToTabInfo(tab)), "menuKeybinds")
 }
 
 !IS_FIREFOX_BUILD && !isMobile() && chrome.commands?.onCommand.addListener(handleCommand)
@@ -214,7 +216,7 @@ if (IS_DEV_BUILD) Object.assign(globalThis, { gsTest: { handleCommand, handleMen
 
 declare global {
 	interface Message {
-		requestTabInfo: { type: "REQUEST_TAB_INFO" }
+		requestTabInfo: { type: "REQUEST_TAB_INFO"; dip?: boolean }
 		requestNotifyTopFrameUrlChange: { type: "REQUEST_NOTIFY_TOP_FRAME_URL_CHANGE"; value: string }
 		requestTopFrameUrl: { type: "REQUEST_TOP_FRAME_URL" }
 		getTopOrigin: { type: "GET_TOP_ORIGIN" }
@@ -239,8 +241,11 @@ declare global {
 
 chrome.runtime.onMessage.addListener((msg: Messages, sender, reply) => {
 	if (msg.type === "REQUEST_TAB_INFO") {
+		const dipOpener = msg.dip ? sender.tab.openerTabId : undefined
+		if (dipOpener != null) rememberDipOpener(sender.tab.id, dipOpener)
 		reply({
 			tabId: sender.tab.id,
+			contextTabId: dipOpener ?? sender.tab.id,
 			frameId: sender.frameId,
 			// Saves subframes a round trip through the top frame. Empty without access to the tab's URL.
 			topFrameUrl: sender.frameId ? sender.tab.url || undefined : undefined,
@@ -279,7 +284,7 @@ chrome.runtime.onMessage.addListener((msg: Messages, sender, reply) => {
 			.finally(() => reply(true))
 		return true
 	} else if (msg.type === "TRIGGER_KEYBINDS") {
-		fetchView({ pageKeybinds: true }).then(({ pageKeybinds }) => {
+		fetchView({ pageKeybinds: true }).then(async ({ pageKeybinds }) => {
 			let matches = msg.ids.map((v) => {
 				let kb = pageKeybinds.find((kb) => kb.id === v.id)
 				if (!kb) return null
@@ -288,7 +293,8 @@ chrome.runtime.onMessage.addListener((msg: Messages, sender, reply) => {
 					alt: v.alt,
 				} as KeybindMatch
 			})
-			new ProcessKeybinds(matches, { tabId: sender.tab.id, frameId: sender.frameId, windowId: sender.tab.windowId }, "pageKeybinds")
+			const tabInfo = await withContextTab({ tabId: sender.tab.id, frameId: sender.frameId, windowId: sender.tab.windowId })
+			new ProcessKeybinds(matches, tabInfo, "pageKeybinds")
 		})
 		reply(true)
 	} else if (msg.type === "HANDLE_PROMO") {

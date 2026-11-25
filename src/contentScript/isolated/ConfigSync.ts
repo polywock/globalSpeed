@@ -51,7 +51,7 @@ export class ConfigSync {
 	fxSync: FxSync
 	urlConditionsClient = new SubscribeView(
 		{ keybindsUrlCondition: true },
-		gvar.tabInfo.tabId,
+		gvar.tabInfo.contextTabId,
 		true,
 		(v, onLaunch) => {
 			this.handleChangeUrlConditionsList()
@@ -74,7 +74,7 @@ export class ConfigSync {
 			longPressThreshold: true,
 			doubleTapThreshold: true,
 		},
-		gvar.tabInfo.tabId,
+		gvar.tabInfo.contextTabId,
 		true,
 		(v, onLaunch) => {
 			if (onLaunch) this.init()
@@ -84,7 +84,7 @@ export class ConfigSync {
 	)
 	speedClient = new SubscribeView(
 		{ speed: true, freePitch: true, enabled: true, superDisable: true },
-		gvar.tabInfo.tabId,
+		gvar.tabInfo.contextTabId,
 		true,
 		(v) => {
 			this.handleSpeedChange()

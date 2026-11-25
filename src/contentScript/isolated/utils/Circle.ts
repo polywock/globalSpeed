@@ -247,7 +247,7 @@ export class Circle extends Popover {
 			this.y = (clientY / this.clientHeight) * 100
 
 			if (this.isAtDelete()) {
-				pushView({ override: { circleWidget: false }, tabId: gvar.tabInfo.tabId })
+				pushView({ override: { circleWidget: false }, tabId: gvar.tabInfo.contextTabId })
 				setNewPosition.cancel()
 				return
 			}
@@ -337,12 +337,12 @@ export class Circle extends Popover {
 	}
 	toggleSpeed = async () => {
 		let speed = this.init.mainActionSpeed || 3
-		const view = await fetchView({ speed: true, lastSpeed: true }, gvar.tabInfo.tabId)
+		const view = await fetchView({ speed: true, lastSpeed: true }, gvar.tabInfo.contextTabId)
 		if (view.speed?.toFixed(2) === speed.toFixed(2)) {
 			speed = view.lastSpeed
 		}
 
-		pushView({ override: { speed, lastSpeed: view.speed }, tabId: gvar.tabInfo.tabId })
+		pushView({ override: { speed, lastSpeed: view.speed }, tabId: gvar.tabInfo.contextTabId })
 		this.indicator?.show({ text: formatSpeed(speed) })
 	}
 	handleDirectionalInterval = async () => {
@@ -363,9 +363,9 @@ export class Circle extends Popover {
 
 		if (isVertical) {
 			let delta = this.strong ? 0.25 : this.init.fixedSpeedStep || 0.1
-			const view = await fetchView({ speed: true }, gvar.tabInfo.tabId)
+			const view = await fetchView({ speed: true }, gvar.tabInfo.contextTabId)
 			let speed = conformSpeed(roundTo(view.speed + (direction === Direction.TOP ? delta : -delta), delta))
-			pushView({ override: { speed, lastSpeed: view.speed }, tabId: gvar.tabInfo.tabId })
+			pushView({ override: { speed, lastSpeed: view.speed }, tabId: gvar.tabInfo.contextTabId })
 			this.indicator?.show({ text: formatSpeed(speed) })
 		} else {
 			let delta = this.strong ? 30 : this.init.fixedSeekStep || 10
@@ -470,7 +470,7 @@ const setNewPosition = debounce(
 	async (x: number, y: number, size: number) => {
 		let circleInit = (await fetchView({ circleInit: true })).circleInit || {}
 		circleInit.circleInitial = conformCircle(x, y, size)
-		await pushView({ override: { circleInit }, tabId: gvar.tabInfo.tabId })
+		await pushView({ override: { circleInit }, tabId: gvar.tabInfo.contextTabId })
 	},
 	2000,
 	{ trailing: true },

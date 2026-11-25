@@ -1,6 +1,7 @@
 import { FlatMediaInfo, flattenMediaInfos, MediaData, MediaDataWithScopes, MediaPath, MediaScope } from "@/contentScript/isolated/utils/genMediaInfo"
 import { checkContentScript, compareFrame, frameExists, TabInfo } from "@/utils/browserUtils"
 import { fetchView } from "@/utils/state"
+import { stateTabId } from "./dip"
 
 const WEIGHTS = {
 	SAME_FRAME: 0b10_000_000_000_000,
@@ -58,7 +59,7 @@ export async function getAutoMedia(tabInfo: TabInfo, videoOnly?: boolean) {
 	if (media || !tabInfo?.tabId) return media
 
 	// Recover a missing snapshot without waiting for the next periodic media update.
-	await requestMediaResync(tabInfo.tabId)
+	await requestMediaResync(stateTabId(tabInfo))
 	return resolveAutoMedia(tabInfo, videoOnly)
 }
 
@@ -97,7 +98,9 @@ async function resolveAutoMedia(tabInfo: TabInfo, videoOnly?: boolean) {
 
 	if (!ignorePiP && pippedInfo) return pippedInfo
 	if (tabInfo) {
-		infos = infos.filter((info) => info.tabInfo.tabId === tabInfo.tabId)
+		// A Document PiP window's video usually stays tracked by the page that opened it.
+		const tabIds = new Set([tabInfo.tabId, stateTabId(tabInfo)])
+		infos = infos.filter((info) => tabIds.has(info.tabInfo.tabId))
 	}
 
 	if (!infos.length) return pippedInfo || undefined

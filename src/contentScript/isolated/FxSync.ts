@@ -26,7 +26,7 @@ export class FxSync {
 	backdropTransform: string
 	backdropTransformOrigin: string
 
-	client = new SubscribeView({ elementFx: true, backdropFx: gvar.isTopFrame }, gvar.tabInfo.tabId, true, (view) => {
+	client = new SubscribeView({ elementFx: true, backdropFx: gvar.isTopFrame }, gvar.tabInfo.contextTabId, true, (view) => {
 		view.elementFx = view.elementFx ?? getDefaultFx()
 		view.backdropFx = view.backdropFx ?? getDefaultFx()
 		this.handleChange(view)

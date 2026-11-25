@@ -138,7 +138,7 @@ export class ItcPanel extends Popover {
 	syncClient = () => {
 		this.client?.release()
 		const selector: StateViewSelector = Object.assign({}, ...[...this.rows.values()].map((row) => getItcSelector(row.init.kb)))
-		this.client = new SubscribeView(selector, gvar.tabInfo?.tabId, true, this.handleView, 100, 150)
+		this.client = new SubscribeView(selector, gvar.tabInfo?.contextTabId, true, this.handleView, 100, 150)
 	}
 	handleView = (view: StateView) => {
 		this.rows.forEach((row) => row.handleView(view))

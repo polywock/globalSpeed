@@ -26,6 +26,7 @@ function load(path, imports = {}, globals = {}) {
 			if (name in imports) return imports[name]
 			if (name === "@/utils/mediaProgress") return load("src/utils/mediaProgress.ts")
 			if (name === "./utils/liveEdge") return load("src/contentScript/isolated/utils/liveEdge.ts")
+			if (name === "./dip") return load("src/background/utils/dip.ts")
 			if (!name.startsWith(".") && !name.startsWith("@/")) return require(name)
 			throw new Error(`Missing test dependency: ${name}`)
 		},

@@ -1,0 +1,14 @@
+<!doctype html>
+<title>Document Picture-in-Picture</title>
+<video src="/tone.wav" autoplay loop muted></video>
+<button id="pip">Open PiP</button>
+<script>
+	const video = document.querySelector("video")
+	window.getMedia = () => video
+	// Like Bilibili's player: open a Document PiP window and move the video into it.
+	document.getElementById("pip").addEventListener("click", async () => {
+		const pip = await documentPictureInPicture.requestWindow({ width: 400, height: 300 })
+		pip.document.body.append(video)
+		pip.getMedia = () => video
+	})
+</script>

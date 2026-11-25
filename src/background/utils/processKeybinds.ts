@@ -1,9 +1,9 @@
 import { IndicatorShowOpts } from "@/contentScript/isolated/utils/Indicator"
 import { gvar } from "@/globalVar"
+import { hasActiveAudioFx, setShortcutEffectValue } from "@/utils/audioFx"
 import { loadGsm } from "@/utils/gsm"
 import { Gsm } from "@/utils/GsmType"
 import { hashWithStoredSalt } from "@/utils/hash"
-import { hasActiveAudioFx, setShortcutEffectValue } from "@/utils/audioFx"
 import { afxContinuousMap, afxEffectMap, getItcSelector, getItcValues, supportsItc } from "@/utils/itcUtils"
 import type { MediaEvent, MediaEventCinema } from "../../contentScript/isolated/utils/applyMediaEvent"
 import { FlatMediaInfo } from "../../contentScript/isolated/utils/genMediaInfo"
@@ -29,6 +29,7 @@ import { checkContentScript, sendToFrame, TabInfo } from "../../utils/browserUti
 import { intoFxFlags, isSeekSmall, sendMediaEvent, sendMessageToConfigSync, triggerToKey } from "../../utils/configUtils"
 import { clamp, createWindowWithSafeBounds, formatDuration, round, timeout } from "../../utils/helper"
 import { fetchView, pushView, PushViewInit } from "../../utils/state"
+import { stateTabId } from "./dip"
 import { getAutoMedia } from "./getAutoMedia"
 import { KeepAlive } from "./KeepAlive"
 import { runUserJs } from "./runUserJs"
@@ -60,11 +61,13 @@ export class ProcessKeybinds {
 			await this.processKeybindMatch(match)
 		}
 	}
+	// Settings belong to the context tab, which for a Document PiP window is its opener's. Everything else,
+	// like the indicator, stays with the window the shortcut was pressed in.
 	fetch = async (selector: StateViewSelector) => {
-		return fetchView(selector, this.tabInfo?.tabId)
+		return fetchView(selector, stateTabId(this.tabInfo))
 	}
 	push = async (override: StateView, extraInit?: PushViewInit) => {
-		return pushView({ override, tabId: this.tabInfo?.tabId, ...(extraInit ?? null) })
+		return pushView({ override, tabId: stateTabId(this.tabInfo), ...(extraInit ?? null) })
 	}
 	show = async (opts: IndicatorShowOpts) => {
 		if (!this.tabInfo) return
@@ -116,7 +119,7 @@ export class ProcessKeybinds {
 		let override: StateView = {}
 		this.shortcutHideIndicator = kb.invertIndicator ? !this.globalHideIndicator : this.globalHideIndicator
 		await commandHandlers[kb.command]({ media, override, commandInfo, kb, isAlt: match.alt, ...this })
-		if (Object.keys(override).length) await pushView({ override, tabId: this.tabInfo?.tabId })
+		if (Object.keys(override).length) await this.push(override)
 	}
 }
 
@@ -797,13 +800,13 @@ export async function setValue(init: SetValueInit) {
 	let override: StateView = {}
 
 	if (kb.command === "speed") {
-		override.lastSpeed = (await fetchView({ speed: true }, tabInfo.tabId)).speed
+		override.lastSpeed = (await fetchView({ speed: true }, stateTabId(tabInfo))).speed
 		if (override.lastSpeed === value) delete override.lastSpeed
 		override.speed = value
 	} else if (kb.command === "volume") {
 		sendMediaEvent({ type: "SET_VOLUME", value, relative: false }, mediaKey, mediaTabInfo.tabId, mediaTabInfo.frameId)
 	} else if (kb.command === "fxFilter") {
-		const view = await fetchView({ elementFx: true, backdropFx: true }, init.tabInfo?.tabId)
+		const view = await fetchView({ elementFx: true, backdropFx: true }, stateTabId(tabInfo))
 		const { element, backdrop } = intoFxFlags(kb.filterTarget)
 		const filterInfo = filterInfos[kb.filterOption]
 		const star = filterInfo.isTransform ? "transforms" : "filters"
@@ -818,7 +821,7 @@ export async function setValue(init: SetValueInit) {
 	} else if (afxEffectMap[kb.command]) {
 		// Delay and pan live in the effect list: change the first one, add it if missing, remove it on reset.
 		const key = afxEffectMap[kb.command]
-		const view = await fetchView({ audioFx: true, audioFxAlt: true }, tabInfo?.tabId)
+		const view = await fetchView({ audioFx: true, audioFxAlt: true }, stateTabId(tabInfo))
 		const isDefault = (v: number) => v.toFixed(6) === ref.default.toFixed(6)
 
 		if ((value != null && !isDefault(value)) || (valueAlt != null && !isDefault(valueAlt))) initTabCapture(tabInfo.tabId)
@@ -831,7 +834,7 @@ export async function setValue(init: SetValueInit) {
 			override.audioFxAlt = setShortcutEffectValue(view.audioFxAlt, key, valueAlt, isDefault(valueAlt))
 		}
 	} else if (afxContinous.has(kb.command)) {
-		const view = await fetchView({ audioFx: true, audioFxAlt: true }, tabInfo?.tabId)
+		const view = await fetchView({ audioFx: true, audioFxAlt: true }, stateTabId(tabInfo))
 		let command = commandInfos[kb.command]
 
 		if (
@@ -845,7 +848,7 @@ export async function setValue(init: SetValueInit) {
 		if (view.audioFxAlt && valueAlt != null) override.audioFxAlt = { ...view.audioFxAlt, [key]: valueAlt }
 	}
 
-	if (Object.keys(override).length) await pushView({ override, tabId: tabInfo.tabId })
+	if (Object.keys(override).length) await pushView({ override, tabId: stateTabId(tabInfo) })
 
 	value = value ?? valueAlt
 
