@@ -5,21 +5,31 @@ export const native = {
 	stopImmediatePropagation: Event.prototype.stopImmediatePropagation,
 	appendChild: Node.prototype.appendChild,
 	elementRemove: Element.prototype.remove,
-	map: {
-		clear: Map.prototype.clear,
-		set: Map.prototype.set,
-		has: Map.prototype.has,
-		get: Map.prototype.get,
+	set: {
+		add: Set.prototype.add,
+		delete: Set.prototype.delete,
+		forEach: Set.prototype.forEach,
 	},
-	array: {
-		push: Array.prototype.push,
+	weakMap: {
+		set: WeakMap.prototype.set,
+		has: WeakMap.prototype.has,
+		get: WeakMap.prototype.get,
 	},
 	weakSet: {
 		has: WeakSet.prototype.has,
 		add: WeakSet.prototype.add,
 	},
-	Map,
+	weakRef: {
+		deref: WeakRef.prototype.deref,
+	},
+	finalizationRegistry: {
+		register: FinalizationRegistry.prototype.register,
+	},
+	FinalizationRegistry,
+	Set,
+	WeakMap,
 	WeakSet,
+	WeakRef,
 	ShadowRoot,
 	HTMLMediaElement,
 	readyState: Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "readyState").get,

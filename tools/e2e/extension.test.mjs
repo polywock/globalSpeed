@@ -232,6 +232,56 @@ test("in Ghost mode, the page sees 1x while the media plays at the extension's s
 	}
 })
 
+/**
+ * Plays, pauses and sets the rate of `count` players in shadow roots, then removes them, like a feed being
+ * scrolled. Returns how many media elements are still alive after garbage collection.
+ */
+async function liveMediaAfterDiscarding(page, count) {
+	await page.evaluate(async (count) => {
+		for (let i = 0; i < count; i++) {
+			const host = document.createElement("div")
+			const media = document.createElement("video")
+			media.muted = true
+			media.src = "/tone.wav"
+			host.attachShadow({ mode: "open" }).appendChild(media)
+			document.body.appendChild(host)
+			await media.play().catch(() => {})
+			media.playbackRate = 1.25
+			media.pause()
+			host.remove()
+		}
+	}, count)
+	const cdp = await page.context().newCDPSession(page)
+	try {
+		for (let i = 0; i < 3; i++) await cdp.send("HeapProfiler.collectGarbage")
+		const { result: proto } = await cdp.send("Runtime.evaluate", { expression: "HTMLMediaElement.prototype" })
+		const { objects } = await cdp.send("Runtime.queryObjects", { prototypeObjectId: proto.objectId })
+		const { result } = await cdp.send("Runtime.callFunctionOn", {
+			objectId: objects.objectId,
+			functionDeclaration: "function () { return this.length }",
+			returnByValue: true,
+		})
+		return result.value
+	} finally {
+		await cdp.detach()
+	}
+}
+
+test("media the page discards is garbage collected, in and out of Ghost mode", async () => {
+	for (const ghost of [false, true]) {
+		await ext.setStorage({ "g:ghostMode": ghost || null })
+		try {
+			const { page } = await open("/video.html")
+			// The fixture's own video stays, and with it maybe a straggler; never the discarded players.
+			const live = await liveMediaAfterDiscarding(page, 40)
+			assert.ok(live <= 3, `${live} media elements alive after discarding 40 (ghost: ${ghost})`)
+			await page.close()
+		} finally {
+			await ext.setStorage({ "g:ghostMode": null })
+		}
+	}
+})
+
 test("in Ghost mode with Website or extension, a speed picked from the site's menu applies while staying hidden", async () => {
 	await ext.setStorage({ "g:ghostMode": true, "g:allowSiteSpeed": true })
 	try {

@@ -15,9 +15,10 @@ declare global {
 	}
 }
 
-// Ghost Mode iterates the media it has seen. The sets make the per-call duplicate checks constant time;
-// pages can attach thousands of shadow roots, and a weak set doesn't keep them alive either.
-let mediaReferences: HTMLMediaElement[] = []
+// Ghost Mode iterates the media it has seen. Everything here is weak: feeds create and discard players all
+// day, and holding them would keep each player's DOM and buffered media alive until the tab runs out of memory.
+const mediaReferences: Set<WeakRef<HTMLMediaElement>> = new native.Set()
+const mediaCollected = new native.FinalizationRegistry((ref: WeakRef<HTMLMediaElement>) => native.set.delete.call(mediaReferences, ref))
 const seenMedia: WeakSet<HTMLMediaElement> = new native.WeakSet()
 const seenShadowRoots: WeakSet<ShadowRoot> = new native.WeakSet()
 let client: StratumClient
@@ -62,8 +63,18 @@ function handleOverrideMedia(args: any, _this: HTMLMediaElement, _return: any) {
 	if (!(_this instanceof native.HTMLMediaElement)) return
 	if (native.weakSet.has.call(seenMedia, _this)) return
 	native.weakSet.add.call(seenMedia, _this)
-	native.array.push.call(mediaReferences, _this)
+	const ref = new native.WeakRef(_this)
+	native.set.add.call(mediaReferences, ref)
+	native.finalizationRegistry.register.call(mediaCollected, _this, ref)
 	client.wiggleOn(_this)
+}
+
+/** Calls `cb` with each seen media element that's still alive, dropping the collected ones. */
+function forEachMedia(cb: (media: HTMLMediaElement) => void) {
+	native.set.forEach.call(mediaReferences, (ref: WeakRef<HTMLMediaElement>) => {
+		const media = native.weakRef.deref.call(ref)
+		media ? cb(media) : native.set.delete.call(mediaReferences, ref)
+	})
 }
 
 function handleOverrideShadow(args: [ShadowRootInit], _this: Element, _return: ShadowRoot) {
@@ -113,14 +124,17 @@ class GhostMode {
 		playbackRate: Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "playbackRate"),
 		defaultPlaybackRate: Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "defaultPlaybackRate"),
 	}
-	coherence = {
-		playbackRate: new Map<HTMLMediaElement, number>(),
-		defaultPlaybackRate: new Map<HTMLMediaElement, number>(),
+	// The rates the page sees. Weak, since every media element the page ever sets a rate on lands here.
+	coherence = this.newCoherence()
+	private newCoherence() {
+		return {
+			playbackRate: new native.WeakMap() as WeakMap<HTMLMediaElement, number>,
+			defaultPlaybackRate: new native.WeakMap() as WeakMap<HTMLMediaElement, number>,
+		}
 	}
 	constructor() {
 		for (let key of ["playbackRate", "defaultPlaybackRate"] as ("playbackRate" | "defaultPlaybackRate")[]) {
 			const ogDesc = this.ogDesc[key]
-			let coherence = this.coherence[key]
 			const self = this
 
 			try {
@@ -129,17 +143,23 @@ class GhostMode {
 					enumerable: true,
 					get: function () {
 						self.ogDesc[key].get.call(this)
-						return self.active ? (native.map.has.call(coherence, this) ? native.map.get.call(coherence, this) : 1) : ogDesc.get.call(this)
+						const coherence = self.coherence[key]
+						return self.active
+							? native.weakMap.has.call(coherence, this)
+								? native.weakMap.get.call(coherence, this)
+								: 1
+							: ogDesc.get.call(this)
 					},
 					set: function (newValue) {
 						if (self.active && !(this instanceof native.HTMLMediaElement)) {
 							self.ogDesc[key].set.call(this, newValue)
 						}
 						try {
-							const previous = native.map.get.call(coherence, this)
+							const coherence = self.coherence[key]
+							const previous = native.weakMap.get.call(coherence, this)
 							let output = ogDesc.set.call(self.active ? self.dummyAudio : this, newValue)
 							let rate = ogDesc.get.call(self.active ? self.dummyAudio : this)
-							native.map.set.call(coherence, this, rate)
+							native.weakMap.set.call(coherence, this, rate)
 							// Ghost keeps the page's change off the real media, so tell the isolated world, which applies
 							// it when the user allows website speed changes and just used the site's controls. Changes
 							// before the media has loaded anything are the site's reset for a new video.
@@ -168,12 +188,11 @@ class GhostMode {
 		if (this.active) return
 		this.active = true
 
-		native.map.clear.call(this.coherence.playbackRate)
-		native.map.clear.call(this.coherence.defaultPlaybackRate)
-
-		mediaReferences.forEach((m) => {
-			native.map.set.call(this.coherence.playbackRate, m, this.ogDesc.playbackRate.get.call(m))
-			native.map.set.call(this.coherence.defaultPlaybackRate, m, this.ogDesc.defaultPlaybackRate.get.call(m))
+		// A WeakMap can't be cleared, so start fresh ones.
+		const coherence = (this.coherence = this.newCoherence())
+		forEachMedia((m) => {
+			native.weakMap.set.call(coherence.playbackRate, m, this.ogDesc.playbackRate.get.call(m))
+			native.weakMap.set.call(coherence.defaultPlaybackRate, m, this.ogDesc.defaultPlaybackRate.get.call(m))
 		})
 	}
 	deactivate = () => {
