@@ -56,8 +56,8 @@ search and resampling in one rolling buffer. To replace or modify the module,
 edit the file, rebuild, and reload the unpacked extension. The license is in
 `staticCh/SoundTouch-LICENSE.txt`.
 
-Use **Mono** beside Volume to merge the channels. Open **⋮ → Split** in
-the speaker panel to adjust the left and right channels separately.
+At the top of the speaker panel, use **Mono** to merge the channels or
+**Split** to adjust the left and right channels separately.
 
 The speaker panel offers Equalizer, Voice changer, Volume leveler, Reverb,
 Lo-fi, Stereo and Delay. Filter presets are under Equalizer. Stereo combines

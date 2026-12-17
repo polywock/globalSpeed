@@ -45,32 +45,46 @@ test("the audio cards, filter presets and compact controls are available", async
 	}
 })
 
-test("Mono sits next to Volume and Split is in the audio overflow menu", async () => {
+test("the audio header replaces the main controls with Mono and Split and keeps Reset beside Capture", async () => {
 	const ext = await launch()
 	try {
 		await ext.setStorage({ "g:language": "en" })
 		const p = await ext.openPage("popup.html")
 		p.setDefaultTimeout(5000)
+		await p.setViewportSize({ width: 300, height: 480 })
 		const button = (name) => p.getByRole("button", { name, exact: true })
-		await button("Audio effects").click()
 		const mono = button("Mono")
+		const split = button("Split")
+		const globalButtons = [button("Show more"), p.getByRole("button", { name: /Pinned tabs/ }), button("Turn off")]
+		for (const control of globalButtons) await control.waitFor()
+		await button("Audio effects").click()
 		await mono.waitFor()
-		assert.equal(await p.getByText("Split", { exact: true }).count(), 0)
-		await p.getByRole("slider", { name: "Volume", exact: true }).waitFor()
-		const volume = await p.getByText("Volume", { exact: true }).boundingBox()
-		const toggle = await mono.boundingBox()
-		assert.ok(toggle.x > volume.x && toggle.y < volume.y + volume.height && volume.y < toggle.y + toggle.height)
+		for (const control of globalButtons) assert.equal(await control.count(), 0)
+		const sameRow = async (a, b) => {
+			const left = await a.boundingBox(),
+				right = await b.boundingBox()
+			assert.ok(left.x + left.width <= right.x && left.y < right.y + right.height && right.y < left.y + left.height)
+		}
+		await sameRow(mono, split)
+		await sameRow(split, button("Back"))
+		await sameRow(button("Capture audio"), button("Reset everything"))
+		assert.equal(await p.getByRole("tab", { name: "Right" }).count(), 0)
 		await mono.click()
 		await p.getByRole("button", { name: "Mono", pressed: true }).waitFor()
-		await button("Show more").click()
-		await p.getByRole("checkbox", { name: "Split", checked: false }).press("Enter")
+		await split.press("Enter")
 		await p.getByRole("tab", { name: "Right" }).click()
 		assert.equal(await mono.getAttribute("aria-pressed"), "true")
-		await button("Show more").click()
-		await p.getByRole("checkbox", { name: "Split", checked: true }).click()
+		assert.equal(await split.getAttribute("aria-pressed"), "true")
+		await split.click()
 		await p.getByRole("tab", { name: "Right" }).waitFor({ state: "detached" })
+		await split.click()
+		await p.getByRole("tab", { name: "Left", selected: true }).waitFor()
 		await button("Reset everything").click()
-		await p.getByRole("button", { name: "Mono", pressed: false }).waitFor()
+		for (const name of ["Mono", "Split"]) await p.getByRole("button", { name, pressed: false }).waitFor()
+		await button("Back").click()
+		for (const control of globalButtons) await control.waitFor()
+		assert.equal(await mono.count(), 0)
+		assert.equal(await split.count(), 0)
 	} finally {
 		await ext.close()
 	}
@@ -101,8 +115,7 @@ test("Reverse is a single removable card shared across split channels and stays 
 		await p.reload()
 		await button("Audio effects").click()
 		await card.waitFor()
-		await button("Show more").click()
-		await p.getByRole("checkbox", { name: "Split", checked: false }).click()
+		await button("Split").click()
 		await p.getByRole("tab", { name: "Right" }).click()
 		await button("Hold to reverse").waitFor()
 		assert.equal(await menu.locator('option[value="reverse"]').count(), 0)

@@ -11,7 +11,7 @@ import { KebabList, KebabListProps } from "@/options/KebabList"
 import { AnyDict, ORL_CONTEXT_KEYS, StateView } from "@/types"
 import { cn, feedbackText, isMobile, produce, replaceArgs } from "@/utils/helper"
 import { pushView } from "@/utils/state"
-import { getDefaultAudioFx, getDefaultFx, getDefaultURLCondition, getDefaultURLConditionPart } from "../defaults"
+import { getDefaultFx, getDefaultURLCondition, getDefaultURLConditionPart } from "../defaults"
 import { useCaptureStatus } from "../hooks/useCaptureStatus"
 import { SetView, useStateView } from "../hooks/useStateView"
 import { checkFilterDeviation, checkFilterDeviationOrActiveSvg, getActiveParts, requestSyncContextMenu, testURLWithPart } from "../utils/configUtils"
@@ -61,8 +61,6 @@ export function Header(props: HeaderProps) {
 		superDisable: true,
 		circleWidget: true,
 		freePitch: true,
-		audioFx: true,
-		audioFxAlt: true,
 		keybindsUrlCondition: true,
 		sawEnableShortcutOverlayCount: true,
 	})
@@ -72,8 +70,8 @@ export function Header(props: HeaderProps) {
 		onSelect: (name: string) => void
 		showAlert: boolean
 	} = useMemo(() => {
-		return getKebabList(view, setView, props.panel === 2)
-	}, [!!view, view?.keybindsUrlCondition, view?.circleWidget, view?.freePitch, props.panel, view?.audioFx, view?.audioFxAlt])
+		return getKebabList(view, setView)
+	}, [!!view, view?.keybindsUrlCondition, view?.circleWidget, view?.freePitch])
 
 	if (!view) return <div></div>
 
@@ -156,10 +154,18 @@ export function Header(props: HeaderProps) {
 			{/* FX */}
 			{props.panel === 0 ? <FxIcon enabled={view?.enabled} onClick={() => props.setPanel(1)} /> : <HeaderAction unpadded />}
 
+			<HeaderLinks onBack={props.panel !== 0 ? () => props.setPanel(0) : undefined} />
+		</div>
+	)
+}
+
+export function HeaderLinks({ onBack }: { onBack?: () => void }) {
+	return (
+		<>
 			{/* Back button */}
-			{props.panel !== 0 ? (
+			{onBack ? (
 				<Tooltip title={gvar.gsm.token.back} align="bottom">
-					<HeaderAction onClick={(e) => props.setPanel(0)}>
+					<HeaderAction onClick={onBack}>
 						<GoArrowLeft size="1.42rem" />
 					</HeaderAction>
 				</Tooltip>
@@ -190,7 +196,7 @@ export function Header(props: HeaderProps) {
 					<FaGithub size="1.28rem" />
 				</HeaderAction>
 			</Tooltip>
-		</div>
+		</>
 	)
 }
 
@@ -304,7 +310,6 @@ export function CircleIcon(props: CircleIconProps) {
 function getKebabList(
 	view: StateView,
 	setView: SetView,
-	audioPanel: boolean,
 ): {
 	list: KebabListProps["list"]
 	onSelect: (name: string) => void
@@ -316,22 +321,6 @@ function getKebabList(
 	let showAlert = false
 
 	const onSelect = (name: string) => fns[name]?.()
-
-	if (audioPanel) {
-		list.push({
-			name: "split",
-			label: (
-				<Tooltip title={gvar.gsm.audio.splitTooltip} align="bottom">
-					<span className="block">{gvar.gsm.audio.split}</span>
-				</Tooltip>
-			),
-			checked: !!view.audioFxAlt,
-			close: true,
-		})
-		fns["split"] = () => {
-			setView({ audioFxAlt: view.audioFxAlt ? null : structuredClone(view.audioFx || getDefaultAudioFx()) })
-		}
-	}
 
 	// widget
 	if (!isMobile()) {

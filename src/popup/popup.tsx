@@ -51,10 +51,10 @@ export function App(props: {}) {
 	) : (
 		<div>
 			<OrlHeader />
-			<Header panel={panel} setPanel={(v) => setPanel(v)} />
+			{panel !== 2 && <Header panel={panel} setPanel={setPanel} />}
 			{panel === 0 && <MainPanel />}
 			{panel === 1 && <FxPanel />}
-			{panel === 2 && AudioPanel && <AudioPanel />}
+			{panel === 2 && AudioPanel && <AudioPanel onBack={() => setPanel(0)} />}
 		</div>
 	)
 }

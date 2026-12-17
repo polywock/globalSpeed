@@ -7,7 +7,6 @@ import { Slider } from "./Slider"
 
 type SliderPlusProps = {
 	label: ReactNode
-	labelAction?: ReactNode
 	value: number
 	sliderMin: number
 	sliderMax: number
@@ -31,16 +30,10 @@ export function SliderPlus(props: SliderPlusProps) {
 	return (
 		<FieldLabelContext.Provider value={labelId}>
 			<div className={cn("bg-background", props.className)}>
-				<div
-					className={cn(
-						"mb-0.5 grid items-center gap-x-1.25",
-						props.labelAction ? "grid-cols-[minmax(0,1fr)_max-content_60px_max-content]" : "grid-cols-[1fr_60px_max-content]",
-					)}
-				>
+				<div className="mb-0.5 grid grid-cols-[1fr_60px_max-content] items-center gap-x-1.25">
 					<span id={labelId} className={cn("self-center", activated ? "font-semibold text-primary" : "font-normal text-foreground")}>
 						{props.label}
 					</span>
-					{props.labelAction}
 					<NumericInput noNull={true} min={props.min} max={props.max} value={props.value} onChange={handleValueChange} />
 					{props.noReset ? <div /> : <Reset active={activated} onClick={() => handleValueChange(props.default)} />}
 				</div>
