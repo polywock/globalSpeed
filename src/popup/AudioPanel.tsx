@@ -15,10 +15,9 @@ import { useCaptureStatus } from "../hooks/useCaptureStatus"
 import { useStateView } from "../hooks/useStateView"
 import { AudioEffectList } from "./AudioEffectList"
 import { InsertItcButton } from "./InsertItcButton"
-import { ReverseButton } from "./ReverseButton"
 
 export function AudioPanel(props: {}) {
-	const [view, setView] = useStateView({ audioFx: true, audioFxAlt: true, monoOutput: true })
+	const [view, setView] = useStateView({ audioFx: true, audioFxAlt: true, monoOutput: true, showReverse: true })
 	const env = useRef({ viaButton: true }).current
 	let [rightTab, setRightTab] = useState(false)
 	const status = useCaptureStatus()
@@ -60,7 +59,7 @@ export function AudioPanel(props: {}) {
 				<Tooltip title={gvar.gsm.token.resetEverything}>
 					<ToggleButton
 						tone="accent"
-						active={!!(view.audioFx || view.audioFxAlt || status)}
+						active={!!(view.audioFx || view.audioFxAlt || view.monoOutput || view.showReverse || status)}
 						className="h-full rounded-xl border-2 px-2.5"
 						aria-label={gvar.gsm.token.resetEverything}
 						onClick={() => {
@@ -70,48 +69,12 @@ export function AudioPanel(props: {}) {
 									d.audioFx = null
 									d.audioFxAlt = null
 									d.monoOutput = null
+									d.showReverse = null
 								}),
 							)
 						}}
 					>
 						<GiAnticlockwiseRotation size="1.1rem" />
-					</ToggleButton>
-				</Tooltip>
-			</div>
-
-			<div className="mb-2.5 grid grid-cols-2 gap-x-1">
-				{/* Split */}
-				<Tooltip title={gvar.gsm.audio.splitTooltip}>
-					<ToggleButton
-						active={!!view.audioFxAlt}
-						className="w-full rounded-xl border-2"
-						onClick={() => {
-							setView(
-								produce(view, (d) => {
-									d.audioFxAlt = d.audioFxAlt ? null : structuredClone(view.audioFx || getDefaultAudioFx())
-								}),
-							)
-						}}
-					>
-						{gvar.gsm.audio.split}
-					</ToggleButton>
-				</Tooltip>
-
-				{/* Mono */}
-				<Tooltip title={gvar.gsm.command.afxMonoTooltip}>
-					<ToggleButton
-						active={view.monoOutput}
-						className="w-full rounded-xl border-2"
-						onClick={() => {
-							setView(
-								produce(view, (d) => {
-									d.monoOutput = !d.monoOutput
-									d.monoOutput && ensureCaptured()
-								}),
-							)
-						}}
-					>
-						{gvar.gsm.command.afxMono}
 					</ToggleButton>
 				</Tooltip>
 			</div>
@@ -144,26 +107,11 @@ export function AudioPanel(props: {}) {
 					<div>
 						<FaMusic size="1.21rem" />
 						<span className="ml-2.5">{gvar.gsm.command.afxPitch}</span>
-						<Tooltip title={gvar.gsm.audio.pitchHdTooltip}>
-							<ToggleButton
-								active={!starAudioFx.jungleMode}
-								className="ml-2.5 px-1 py-0 text-xs"
-								onClick={(e) => {
-									setView(
-										produce(view, (d) => {
-											ensureStar(d).jungleMode = !starAudioFx.jungleMode
-										}),
-									)
-								}}
-							>
-								HD
-							</ToggleButton>
-						</Tooltip>
 						{pageReachable && <InsertItcButton command="afxPitch" className="ml-2.5" />}
 					</div>
 				}
 				className="mb-5"
-				value={starAudioFx.pitch ?? 1}
+				value={starAudioFx.pitch ?? 0}
 				sliderMin={-6}
 				sliderMax={6}
 				min={-100}
@@ -183,11 +131,26 @@ export function AudioPanel(props: {}) {
 			{/* Gain control */}
 			<SliderPlus
 				label={
-					<div>
+					<span className="flex flex-wrap items-center gap-x-1.5">
 						<FaVolumeUp size="1.21rem" />
-						<span className="ml-2.5">{gvar.gsm.command.afxGain}</span>
-						{pageReachable && <InsertItcButton command="afxGain" className="ml-2.5" />}
-					</div>
+						<span className="wrap-anywhere">{gvar.gsm.command.volume}</span>
+						{pageReachable && <InsertItcButton command="afxGain" />}
+					</span>
+				}
+				labelAction={
+					<Tooltip title={gvar.gsm.command.afxMonoTooltip}>
+						<ToggleButton
+							active={!!view.monoOutput}
+							tone="accent"
+							className="px-1.5 py-0.5 text-sm text-secondary-foreground opacity-100 aria-pressed:bg-primary/10"
+							onClick={() => {
+								setView({ monoOutput: !view.monoOutput })
+								if (!view.monoOutput) ensureCaptured()
+							}}
+						>
+							{gvar.gsm.command.afxMono}
+						</ToggleButton>
+					</Tooltip>
 				}
 				className="mb-5"
 				value={starAudioFx.volume ?? 1}
@@ -205,14 +168,14 @@ export function AudioPanel(props: {}) {
 				}}
 			/>
 
-			{/* Reverse */}
-			<ReverseButton className="mb-2.5" onActivate={ensureCaptured} />
-
-			{/* Effects: EQ, filters, delay and pan, in chain order */}
+			{/* Effects in chain order */}
 			<AudioEffectList
 				effects={starAudioFx.effects ?? []}
 				allowStereo={!rightTab}
 				showItc={pageReachable}
+				showReverse={!!view.showReverse}
+				onShowReverse={(show) => setView({ showReverse: show || null })}
+				onActivateReverse={ensureCaptured}
 				onChange={(effects) => {
 					setView(
 						produce(view, (d) => {

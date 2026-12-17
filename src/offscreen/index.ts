@@ -1,19 +1,13 @@
 import { gvar } from "@/globalVar"
 import { AudioFx, StateView } from "../types"
+import { isEffectActive, STEREO_EFFECT_TYPES } from "../utils/audioFx"
 import { MessageCallback } from "../utils/browserUtils"
-import { FREQUENCY_MAX, FREQUENCY_MIN, isEffectActive, Q_DEFAULT, STEREO_EFFECT_TYPES } from "../utils/audioFx"
 import { clamp, round } from "../utils/helper"
-import { Jungle } from "./Jungle"
 import { ReverseNode } from "./ReverseNode"
 import { SoundTouchNode } from "./SoundTouchNode"
+import { loadVoice, VoiceNode } from "./VoiceNode"
 
 declare global {
-	namespace chrome.runtime {
-		interface Port {
-			linkedTabId: number
-		}
-	}
-
 	interface GlobalVar {
 		captureMgr: CaptureManager
 	}
@@ -32,102 +26,52 @@ class CaptureManager {
 	constructor() {
 		chrome.runtime.onMessage.addListener(this.handleMessage)
 		chrome.runtime.onConnect.addListener((port) => {
-			if (port.name.startsWith("REVERSE")) {
-				const data = JSON.parse(port.name.slice(8))
-				if (data?.tabId == null) {
-					port.disconnect()
-					return
-				}
-				port.onDisconnect.addListener(this.handleReversePortDisconnect)
-				port.linkedTabId = data.tabId
-
-				try {
-					this.initReverse(data.tabId, port)
-				} catch (err) {
-					this.handleReversePortDisconnect(port)
-				}
-			}
+			if (!port.name.startsWith("REVERSE ")) return
+			const { tabId } = JSON.parse(port.name.slice(8))
+			const info = this.infos.find((info) => info.tabId === tabId)
+			if (!info || info.stopReverse) return port.disconnect()
+			this.initReverse(info, port)
 		})
 	}
-	handleReversePortDisconnect = (port: chrome.runtime.Port) => {
-		port.onDisconnect.removeListener(this.handleReversePortDisconnect)
-		port.onMessage.removeListener(this.handleReversePortMessage)
-		port.disconnect()
 
-		const id = port.linkedTabId
-		if (!id) return
-
-		const info = this.infos.find((info) => info.tabId === id)
-		if (!info?.reverseNode) return
-
-		const node = info.reverseNode
-
-		// connect output back to speaker
-		info.outputNode.connect(this.audioCtx.destination)
-
-		// ensure no outgoing connections
-		node.disconnect()
-
-		// ensure output not connected to node.
-		try {
+	initReverse = async (info: CaptureInfo, port: chrome.runtime.Port) => {
+		let node: ReverseNode
+		// Scope callbacks to this press. A previous worklet can finish after a new press.
+		const stop = () => {
+			if (info.stopReverse !== stop) return
+			delete info.stopReverse
+			port.disconnect()
+			if (!node) return
 			info.outputNode.disconnect(node)
-		} catch (err) {}
-
-		node.forceEnd()
-
-		info.unpauseFunctions?.forEach((fn) => fn())
-
-		delete info.unpauseFunctions
-		delete info.reverseNode
-		delete info.reversePort
-	}
-	handleReversePortMessage = async (msg: Messages, port: chrome.runtime.Port) => {
-		if (!port.linkedTabId) return
-		const info = this.infos.find((info) => info.tabId === port.linkedTabId)
-		if (!info?.reverseNode) return
-
-		if (msg.type === "PLAY") {
-			info.outputNode.disconnect(info.reverseNode)
+			node.disconnect()
+			node.forceEnd()
+			info.outputNode.connect(this.audioCtx.destination)
 		}
-	}
-	handleReverseNodePlay = async (tabId: number) => {
-		const info = this.infos.find((info) => info.tabId === tabId)
-		if (!info?.reversePort) return
+		info.stopReverse = stop
+		port.onDisconnect.addListener(stop)
+		port.onMessage.addListener((msg: Messages) => {
+			if (msg.type !== "PLAY" || info.stopReverse !== stop) return
+			if (!node) return stop()
+			node.play()
+		})
 
-		info.reversePort.postMessage({ type: "PLAYING" })
-	}
-	handleReverseNodeEnded = async (tabId: number) => {
-		const info = this.infos.find((info) => info.tabId === tabId)
-		if (!info?.reversePort) return
-		info.reversePort.disconnect()
-		this.handleReversePortDisconnect(info.reversePort)
-	}
-	initReverse = async (tabId: number, port: chrome.runtime.Port) => {
-		let info = this.infos.find((info) => info.tabId === tabId)
-		if (!info || info.reverseNode) {
-			throw Error("Reverse already exists, or no tab capture.")
-		}
 		try {
 			await ReverseNode.addModule(this.audioCtx)
+			if (info.stopReverse !== stop) return
+			node = new ReverseNode(this.audioCtx)
+			node.endedCb = stop
+			node.playingCb = () => {
+				if (info.stopReverse === stop) port.postMessage({ type: "PLAYING" })
+			}
+			info.outputNode.connect(node)
+			node.connect(this.audioCtx.destination)
+			info.outputNode.disconnect(this.audioCtx.destination)
 		} catch (err) {
-			this.handleReversePortDisconnect(port)
-			return
+			stop()
+			console.error(err)
 		}
-
-		info.reversePort = port
-		info.unpauseFunctions = []
-		info.reverseNode = new ReverseNode(this.audioCtx, info.tabId)
-		const node = info.reverseNode
-
-		node.playingCb = this.handleReverseNodePlay
-		node.endedCb = this.handleReverseNodeEnded
-
-		port.onMessage.addListener(this.handleReversePortMessage)
-
-		info.outputNode.disconnect(this.audioCtx.destination)
-		info.outputNode.connect(node)
-		node.connect(this.audioCtx.destination)
 	}
+
 	handleMessage: MessageCallback = (msg: Messages, sender, reply) => {
 		if (msg.type === "CAPTURE") {
 			if (msg.tabId == null) return reply(false)
@@ -210,9 +154,7 @@ class CaptureManager {
 		if (infoIdx < 0) return
 		const info = this.infos[infoIdx]
 
-		if (info.reversePort) {
-			this.handleReversePortDisconnect(info.reversePort)
-		}
+		info.stopReverse?.()
 
 		info.stream.getAudioTracks().forEach((track) => track.stop())
 		delete info.latestData
@@ -255,9 +197,7 @@ type CaptureInfo = {
 	outputNode: GainNode
 	latestData?: StateView
 	fx?: AudioEffectComplex
-	reverseNode?: ReverseNode
-	reversePort?: chrome.runtime.Port
-	unpauseFunctions?: Function[]
+	stopReverse?: () => void
 }
 
 class AudioEffectComplex {
@@ -358,17 +298,15 @@ type EffectNodes = {
 	dry?: GainNode
 	wet?: GainNode
 	panner?: StereoPannerNode
-	compressor?: DynamicsCompressorNode
+	leveler?: AudioWorkletNode
 	convolver?: ConvolverNode
 	convolverSize?: number
 	shaper?: WaveShaperNode
 	shaperDrive?: number
-	osc?: OscillatorNode
-	lfo?: GainNode
-	amp?: GainNode
-	ampLfo?: GainNode
-	feedback?: GainNode
+	radio?: BiquadFilterNode
 	crusher?: AudioWorkletNode
+	voice?: VoiceNode
+	voiceFailed?: boolean
 	splitter?: ChannelSplitterNode
 	merger?: ChannelMergerNode
 	gains?: GainNode[]
@@ -383,18 +321,35 @@ function disconnectEffectNodes(nodes: EffectNodes) {
 
 function releaseEffectNodes(nodes: EffectNodes) {
 	disconnectEffectNodes(nodes)
-	try {
-		nodes.osc?.stop()
-	} catch {}
+	nodes.voice?.release()
+	for (const node of [nodes.leveler, nodes.crusher]) {
+		node?.port.postMessage("release")
+		node?.port.close()
+	}
 }
 
-/** Decaying noise, which a convolver turns into a reverb tail of about `seconds`. */
+// Distinct early reflections followed by a diffuse tail. Later energy loses
+// treble faster. Reuse the same room when the user adjusts the wet share.
 function createImpulse(ctx: BaseAudioContext, seconds: number) {
-	const length = Math.max(1, Math.round(ctx.sampleRate * seconds))
+	const length = Math.round(ctx.sampleRate * seconds)
 	const buffer = ctx.createBuffer(2, length, ctx.sampleRate)
+	let seed = 1421
 	for (let ch = 0; ch < 2; ch++) {
 		const data = buffer.getChannelData(ch)
-		for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3
+		const start = Math.round(ctx.sampleRate * 0.012)
+		let low = 0
+		for (let i = start; i < length; i++) {
+			seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+			const noise = seed / 2147483648 - 1
+			const t = (i - start) / (length - start)
+			low += (noise - low) * 0.32
+			const rise = Math.min(1, (i - start) / (0.012 * ctx.sampleRate))
+			data[i] = rise * Math.exp(-6.91 * t) * (low + 0.55 * Math.exp(-8 * t) * (noise - low))
+		}
+		for (const [i, ms] of [7, 13, 21, 32, 43, 57].entries()) {
+			const frame = Math.round((ctx.sampleRate * (ms + ch * (i % 2 ? 1.9 : -1.3))) / 1000)
+			data[frame] += (i % 2 ? -1 : 1) * 2.5 * Math.exp(-i * 0.36)
+		}
 	}
 	return buffer
 }
@@ -411,22 +366,29 @@ function createDistortionCurve(drive: number) {
 	return curve
 }
 
-let bitCrusherModule: Promise<boolean>
-function loadBitCrusher(ctx: AudioContext) {
-	bitCrusherModule =
-		bitCrusherModule ??
-		ctx.audioWorklet.addModule("bit-crusher-processor.js").then(
-			() => true,
-			() => false,
+const loaded = new WeakMap<AudioContext, Map<string, Promise<boolean>>>()
+function loadEffect(ctx: AudioContext, name: string) {
+	let modules = loaded.get(ctx)
+	if (!modules) loaded.set(ctx, (modules = new Map()))
+	if (!modules.has(name))
+		modules.set(
+			name,
+			ctx.audioWorklet.addModule(name + ".js").then(
+				() => true,
+				(error) => {
+					console.error(name, error)
+					modules.delete(name)
+					return false
+				},
+			),
 		)
-	return bitCrusherModule
+	return modules.get(name)
 }
 
 class AudioEffect {
 	input: GainNode
 	output: GainNode
 
-	jungle?: Jungle
 	soundTouchNode?: SoundTouchNode
 	/** Nodes per effect id, reused so a delay keeps its buffer while values change. */
 	effectNodes = new Map<string, EffectNodes>()
@@ -440,9 +402,8 @@ class AudioEffect {
 	release = () => {
 		this.updateGen++
 		this.estrange()
-		this.jungle?.release()
 		this.soundTouchNode?.release()
-		delete this.jungle
+		delete this.soundTouchNode
 		this.clearEffectNodes()
 	}
 	clearEffectNodes = () => {
@@ -454,7 +415,8 @@ class AudioEffect {
 		console.error("SoundTouchProcessor error: ", err)
 		this.soundTouchNode?.release()
 		delete this.soundTouchNode
-		if (this.errorCount++ < 10) this.latestUpdateFx?.()
+		this.errorCount++
+		this.latestUpdateFx?.()
 	}
 	latestUpdateFx: () => void
 	updateFx = async (enabled: boolean, audioFx?: AudioFx, skipStereo?: boolean) => {
@@ -465,8 +427,6 @@ class AudioEffect {
 
 		if (!enabled || !audioFx) {
 			this.estrange()
-			this.jungle?.release()
-			delete this.jungle
 			this.soundTouchNode?.release()
 			delete this.soundTouchNode
 			this.clearEffectNodes()
@@ -479,27 +439,14 @@ class AudioEffect {
 
 		// Load modules before touching the graph. A newer update may run meanwhile, and two updates
 		// reconnecting at once would leave the older chain wired in, still audible.
-		try {
-			await SoundTouchNode.addModule(this.ctx)
-		} catch (err) {}
-		const crusherReady = effects.some((e) => e.type === "distortion" && ((e.bits ?? 16) < 16 || (e.downsample ?? 1) > 1)) && (await loadBitCrusher(this.ctx))
+		const pitchReady = !!audioFx.pitch && this.errorCount < 10 && (await loadEffect(this.ctx, "sound-touch-processor"))
+		const levelerReady = effects.some((e) => e.type === "leveler") && (await loadEffect(this.ctx, "leveler-processor"))
+		const voiceModule = effects.some((e) => e.type === "voice") && (await loadVoice(this.ctx))
+		const crusherReady = effects.some((e) => e.type === "lofi") && (await loadEffect(this.ctx, "bit-crusher-processor"))
 		if (gen !== this.updateGen) return
 		this.estrange()
 
-		// jungle pitch
-		if (audioFx.jungleMode && audioFx.pitch !== null && audioFx.pitch !== 0) {
-			this.jungle = this.jungle ?? new Jungle(this.ctx)
-			this.jungle.setPitchOffset(audioFx.pitch)
-			head.connect(this.jungle.input)
-			head = this.jungle.output
-		} else {
-			this.jungle?.release()
-			delete this.jungle
-		}
-
-		// soundtouch pitch
-		const soundTouchActive = !audioFx.jungleMode && audioFx.pitch !== null && audioFx.pitch !== 0
-		if (SoundTouchNode.addedModule && soundTouchActive && this.errorCount < 10) {
+		if (pitchReady) {
 			if (!this.soundTouchNode) {
 				this.soundTouchNode = new SoundTouchNode(this.ctx)
 				this.soundTouchNode.onprocessorerror = this.handleProcessorError
@@ -531,30 +478,47 @@ class AudioEffect {
 			wet.connect(out)
 			return out
 		}
-		/** The effect's LFO, shared by everything it wobbles so they stay in step. */
-		const oscillator = (nodes: EffectNodes, rate: number) => {
-			if (!nodes.osc) {
-				nodes.osc = ctx.createOscillator()
-				nodes.osc.start()
-			}
-			nodes.osc.frequency.value = clamp(0.05, 20, rate)
-			return nodes.osc
-		}
-		const lfo = (nodes: EffectNodes, rate: number, amount: number) => {
-			nodes.lfo = nodes.lfo ?? ctx.createGain()
-			nodes.lfo.gain.value = amount
-			oscillator(nodes, rate).connect(nodes.lfo)
-			return nodes.lfo
-		}
-
 		const used = new Set<string>()
 		for (const effect of effects) {
 			used.add(effect.id)
 			const nodes = this.effectNodes.get(effect.id) ?? {}
 			this.effectNodes.set(effect.id, nodes)
 
-			if (effect.type === "eq") {
+			if (effect.type === "voice") {
+				if (!voiceModule || nodes.voiceFailed) continue
+				try {
+					if (!nodes.voice) {
+						nodes.voice = new VoiceNode(ctx, voiceModule)
+						nodes.voice.onprocessorerror = () => {
+							nodes.voiceFailed = true
+							nodes.voice?.release()
+							delete nodes.voice
+							this.latestUpdateFx?.()
+						}
+					}
+					nodes.voice.update(effect)
+					head.connect(nodes.voice)
+					head = nodes.voice
+				} catch (error) {
+					console.error("Cannot start voice changer", error)
+					nodes.voiceFailed = true
+					nodes.voice?.release()
+					delete nodes.voice
+				}
+			} else if (effect.type === "eq") {
 				const { eq } = effect
+				if (eq.filter) {
+					const node = (nodes.filter ??= ctx.createBiquadFilter())
+					node.type = eq.filter.type
+					node.frequency.value = clamp(20, 20000, eq.filter.frequency)
+					node.Q.value = clamp(0.0001, 30, eq.filter.q)
+					node.gain.value = clamp(-24, 24, (eq.filter.gain ?? 0) * (eq.factor ?? 1))
+					if ((eq.factor ?? 1) < 1 && !node.type.endsWith("shelf")) head = wetDry(nodes, head, node, node, eq.factor)
+					else {
+						head.connect(node)
+						head = node
+					}
+				}
 				const pool = nodes.filters ?? []
 				const filters: BiquadFilterNode[] = []
 				const Q = 1.41 * (eq.values.length / 10)
@@ -570,18 +534,10 @@ class AudioEffect {
 					head = node
 				})
 				nodes.filters = filters
-			} else if (effect.type === "freqFilter") {
-				const node = (nodes.filter = nodes.filter ?? ctx.createBiquadFilter())
-				node.type = effect.filterType ?? "lowpass"
-				node.frequency.value = clamp(FREQUENCY_MIN, FREQUENCY_MAX, effect.frequency ?? 1000)
-				node.Q.value = clamp(0.0001, 30, effect.q ?? Q_DEFAULT)
-				node.gain.value = clamp(-24, 24, effect.gain ?? 0)
-				head.connect(node)
-				head = node
-			} else if (effect.type === "compressor") {
-				const node = (nodes.compressor = nodes.compressor ?? ctx.createDynamicsCompressor())
-				node.threshold.value = clamp(-100, 0, effect.threshold ?? -24)
-				node.ratio.value = clamp(1, 20, effect.ratio ?? 4)
+			} else if (effect.type === "leveler") {
+				if (!levelerReady) continue
+				const node = (nodes.leveler ??= new AudioWorkletNode(ctx, "leveler-processor"))
+				node.parameters.get("strength").value = clamp(0, 100, effect.strength)
 				head.connect(node)
 				head = node
 			} else if (effect.type === "delay") {
@@ -604,41 +560,20 @@ class AudioEffect {
 					nodes.convolverSize = size
 				}
 				head = wetDry(nodes, head, nodes.convolver, nodes.convolver, effect.mix ?? 0.3)
-			} else if (effect.type === "modulation") {
-				// One LFO wobbles a short delay's length (pitch) and the gain (volume).
-				const rate = effect.rate ?? 1.5
-				const pitchDepth = clamp(0, 1, effect.pitchDepth ?? 0)
-				const volumeDepth = clamp(0, 1, effect.volumeDepth ?? 0)
-				if (pitchDepth > 0) {
-					nodes.delay = nodes.delay ?? ctx.createDelay(0.1)
-					nodes.delay.delayTime.value = clamp(1, 30, effect.delayTime ?? 20) / 1000
-					lfo(nodes, rate, pitchDepth * 0.008).connect(nodes.delay.delayTime)
-					const feedback = clamp(0, 0.9, effect.feedback ?? 0)
-					if (feedback > 0) {
-						nodes.feedback = nodes.feedback ?? ctx.createGain()
-						nodes.feedback.gain.value = feedback
-						nodes.delay.connect(nodes.feedback)
-						nodes.feedback.connect(nodes.delay)
-					}
-					head = wetDry(nodes, head, nodes.delay, nodes.delay, effect.mix ?? 0.5)
-				}
-				if (volumeDepth > 0) {
-					// Gain swings between 1 - depth and 1.
-					const amp = (nodes.amp = nodes.amp ?? ctx.createGain())
-					amp.gain.value = 1 - volumeDepth / 2
-					nodes.ampLfo = nodes.ampLfo ?? ctx.createGain()
-					nodes.ampLfo.gain.value = volumeDepth / 2
-					oscillator(nodes, rate).connect(nodes.ampLfo)
-					nodes.ampLfo.connect(amp.gain)
-					head.connect(amp)
-					head = amp
-				}
-			} else if (effect.type === "distortion") {
-				// Soft clipping, then bit crushing, both inside one wet path.
-				const drive = clamp(0, 100, effect.drive ?? 0)
-				const bits = clamp(1, 16, effect.bits ?? 16)
-				const downsample = clamp(1, 40, effect.downsample ?? 1)
+			} else if (effect.type === "lofi") {
+				const radio = effect.style === "radio"
+				const eight = effect.style === "eightBit"
+				const drive = radio ? 12 : eight ? 0 : 5
+				const bits = radio ? 12 : eight ? 8 : 10
+				const downsample = radio ? 2 : eight ? 5 : 3
 				const stages: AudioNode[] = []
+				if (radio) {
+					const band = (nodes.radio ??= ctx.createBiquadFilter())
+					band.type = "bandpass"
+					band.frequency.value = 1100
+					band.Q.value = 0.48
+					stages.push(band)
+				}
 				if (drive > 0) {
 					if (!nodes.shaper || nodes.shaperDrive !== drive) {
 						nodes.shaper = nodes.shaper ?? ctx.createWaveShaper()
@@ -648,7 +583,7 @@ class AudioEffect {
 					}
 					stages.push(nodes.shaper)
 				}
-				if (crusherReady && (bits < 16 || downsample > 1)) {
+				if (crusherReady) {
 					const node = (nodes.crusher = nodes.crusher ?? new AudioWorkletNode(ctx, "bit-crusher-processor"))
 					node.parameters.get("bits").value = bits
 					node.parameters.get("downsample").value = downsample
@@ -658,28 +593,31 @@ class AudioEffect {
 				for (let i = 1; i < stages.length; i++) stages[i - 1].connect(stages[i])
 				head = wetDry(nodes, head, stages[0], stages[stages.length - 1], effect.mix ?? 1)
 			} else if (effect.type === "pan") {
-				const node = (nodes.panner = nodes.panner ?? ctx.createStereoPanner())
-				node.pan.value = clamp(-1, 1, effect.pan ?? 0)
-				head.connect(node)
-				head = node
-			} else if (effect.type === "width") {
-				const w = clamp(0, 4, effect.width ?? 1)
-				// Mid/side: each output is mid + width * side, written as left/right cross gains.
-				const splitter = (nodes.splitter = nodes.splitter ?? ctx.createChannelSplitter(2))
-				const merger = (nodes.merger = nodes.merger ?? ctx.createChannelMerger(2))
-				const [ll, rl, lr, rr] = (nodes.gains = nodes.gains ?? [0, 1, 2, 3].map(() => ctx.createGain()))
-				ll.gain.value = rr.gain.value = (1 + w) / 2
-				rl.gain.value = lr.gain.value = (1 - w) / 2
-				head.connect(splitter)
-				splitter.connect(ll, 0)
-				splitter.connect(rl, 1)
-				splitter.connect(lr, 0)
-				splitter.connect(rr, 1)
-				ll.connect(merger, 0, 0)
-				rl.connect(merger, 0, 0)
-				lr.connect(merger, 0, 1)
-				rr.connect(merger, 0, 1)
-				head = merger
+				if ((effect.width ?? 1) !== 1) {
+					const w = clamp(0, 4, effect.width ?? 1)
+					// Mid/side: each output is mid + width * side, written as left/right cross gains.
+					const splitter = (nodes.splitter = nodes.splitter ?? ctx.createChannelSplitter(2))
+					const merger = (nodes.merger = nodes.merger ?? ctx.createChannelMerger(2))
+					const [ll, rl, lr, rr] = (nodes.gains = nodes.gains ?? [0, 1, 2, 3].map(() => ctx.createGain()))
+					ll.gain.value = rr.gain.value = (1 + w) / 2
+					rl.gain.value = lr.gain.value = (1 - w) / 2
+					head.connect(splitter)
+					splitter.connect(ll, 0)
+					splitter.connect(rl, 1)
+					splitter.connect(lr, 0)
+					splitter.connect(rr, 1)
+					ll.connect(merger, 0, 0)
+					rl.connect(merger, 0, 0)
+					lr.connect(merger, 0, 1)
+					rr.connect(merger, 0, 1)
+					head = merger
+				}
+				if (effect.pan) {
+					const pan = (nodes.panner ??= ctx.createStereoPanner())
+					pan.pan.value = clamp(-1, 1, effect.pan)
+					head.connect(pan)
+					head = pan
+				}
 			}
 		}
 		for (const [id, nodes] of [...this.effectNodes]) {
@@ -701,7 +639,6 @@ class AudioEffect {
 	estrange = () => {
 		this.input.disconnect()
 		this.effectNodes.forEach(disconnectEffectNodes)
-		this.jungle?.output?.disconnect()
 		this.soundTouchNode?.disconnect()
 	}
 }

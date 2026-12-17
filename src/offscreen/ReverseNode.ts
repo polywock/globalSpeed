@@ -2,6 +2,7 @@ import { assertType } from "@/utils/helper"
 
 declare global {
 	interface AudioWorkletMessage {
+		PLAY: { type: "PLAY" }
 		RELEASED: { type: "RELEASED" }
 		RELEASE: { type: "RELEASE" }
 		PLAYING: { type: "PLAYING" }
@@ -9,22 +10,23 @@ declare global {
 }
 
 export class ReverseNode extends AudioWorkletNode {
-	static addedModule = false
-	static triedAddingModule = false
-	static addModule = async (ctx: AudioContext) => {
-		if (ReverseNode.addedModule) return
-		if (ReverseNode.triedAddingModule) throw Error("Already failed adding module")
-		await ctx.audioWorklet.addModule("reverse-sound-processor.js")
-		ReverseNode.addedModule = true
+	static modules = new WeakMap<AudioContext, Promise<void>>()
+	static addModule(ctx: AudioContext) {
+		if (!this.modules.has(ctx)) {
+			this.modules.set(
+				ctx,
+				ctx.audioWorklet.addModule("reverse-sound-processor.js").catch((err) => {
+					this.modules.delete(ctx)
+					throw err
+				}),
+			)
+		}
+		return this.modules.get(ctx)
 	}
-	endedCb: (tabId: number) => void
-	playingCb: (tabId: number) => void
+	endedCb: () => void
+	playingCb: () => void
 	ended = false
-	constructor(
-		ctx: AudioContext,
-		private tabId: number,
-		maxDuration = 300,
-	) {
+	constructor(ctx: AudioContext, maxDuration = 300) {
 		super(ctx, "reverse-sound-processor", {
 			channelCount: 1,
 			channelCountMode: "explicit",
@@ -34,11 +36,14 @@ export class ReverseNode extends AudioWorkletNode {
 			assertType<AudioWorkletMessages>(data)
 			if (data.type === "RELEASED") {
 				this.ended = true
-				this.endedCb?.(this.tabId)
+				this.endedCb?.()
 			} else if (data.type === "PLAYING") {
-				this.playingCb?.(this.tabId)
+				this.playingCb?.()
 			}
 		}
+	}
+	play = () => {
+		this.port.postMessage({ type: "PLAY" } as AudioWorkletMessages)
 	}
 	forceEnd = () => {
 		if (this.ended) return

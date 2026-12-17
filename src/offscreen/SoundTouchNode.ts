@@ -1,23 +1,14 @@
 export class SoundTouchNode extends AudioWorkletNode {
-	static addedModule = false
-	static triedAddingModule = false
-	static addModule = async (ctx: AudioContext) => {
-		if (SoundTouchNode.addedModule) return
-		if (SoundTouchNode.triedAddingModule) throw Error("Already failed adding module")
-		await ctx.audioWorklet.addModule("sound-touch-processor.js")
-		SoundTouchNode.addedModule = true
+	constructor(ctx: AudioContext) {
+		// Keep the delay tail stereo when a source stops and the input falls back to mono.
+		super(ctx, "sound-touch-processor", { channelCount: 2, channelCountMode: "clamped-max", outputChannelCount: [2] })
 	}
-	constructor(private ctx: AudioContext) {
-		super(ctx, "sound-touch-processor", { channelCount: 2, channelCountMode: "clamped-max" })
-
-		if (this.ctx.sampleRate !== 44100) {
-			console.warn("Audio context sample rate should be 44100.")
-		}
-	}
-	release = () => {
+	release() {
+		this.onprocessorerror = null
 		this.port.postMessage({ type: "RELEASE" })
+		this.port.close()
 	}
-	update = (semitone: number) => {
+	update(semitone: number) {
 		this.parameters.get("semitone").value = semitone
 	}
 }

@@ -1,4 +1,4 @@
-import { EqPreset, EqPresetOverlay } from "../types"
+import { EqFilter, EqPreset, EqPresetOverlay } from "../types"
 
 const EQ_10_PRESETS: readonly EqPreset[] = [
 	{ name: "1965", values: [-6, -17.2, -6, 0, -3.6, 9.2, 1.2, 9.2, 3.6, -5.2] },
@@ -121,10 +121,32 @@ const EQ_30_PRESETS: readonly EqPreset[] = [
 	},
 ]
 
+// The preset menu also holds precise filters that the graphic EQ's fixed
+// bands cannot reproduce (particularly the two narrow hum notches).
+export const FILTER_PRESETS = {
+	muffled: { type: "lowpass", frequency: 1000, q: 0.707 },
+	telephone: { type: "bandpass", frequency: 1000, q: 0.5 },
+	rumbleCut: { type: "highpass", frequency: 80, q: 0.707 },
+	hum50: { type: "notch", frequency: 50, q: 10 },
+	hum60: { type: "notch", frequency: 60, q: 10 },
+	bassBoost: { type: "lowshelf", frequency: 120, q: 0.707, gain: 6 },
+} satisfies Record<string, EqFilter>
+
+function withFilters(n: number, presets: readonly EqPreset[]): EqPreset[] {
+	return [
+		...Object.entries(FILTER_PRESETS).map(([key, filter]) => ({
+			name: "filter:" + key,
+			filter,
+			values: Array(n).fill(0),
+		})),
+		...presets,
+	]
+}
+
 export const EQ_PRESETS: Record<string, readonly EqPreset[]> = {
-	"10": EQ_10_PRESETS,
-	"20": EQ_20_PRESETS,
-	"30": EQ_30_PRESETS,
+	"10": withFilters(10, EQ_10_PRESETS),
+	"20": withFilters(20, EQ_20_PRESETS),
+	"30": withFilters(30, EQ_30_PRESETS),
 }
 
 /** Presets are only interchangeable within a band count, so deletions are tracked per band count too. */

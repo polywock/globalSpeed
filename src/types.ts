@@ -179,6 +179,7 @@ export type Context = {
 	elementFx?: Fx
 	backdropFx?: Fx
 	monoOutput?: boolean
+	showReverse?: boolean
 	audioFx?: AudioFx
 	audioFxAlt?: AudioFx
 	freePitch?: boolean
@@ -192,6 +193,7 @@ export const CONTEXT_KEYS: (keyof Context)[] = [
 	"elementFx",
 	"backdropFx",
 	"monoOutput",
+	"showReverse",
 	"audioFx",
 	"audioFxAlt",
 	"freePitch",
@@ -214,6 +216,7 @@ export const AUDIO_CONTEXT_KEYS = ["enabled", "monoOutput", "audioFx", "audioFxA
 export const AUDIO_CONTEXT_KEYS_SET = new Set(AUDIO_CONTEXT_KEYS)
 
 export type EqPreset = {
+	filter?: EqFilter
 	name: string
 	values: number[]
 }
@@ -227,53 +230,42 @@ export type EqPresetOverlay = {
 }
 
 export type EqSettings = {
+	filter?: EqFilter
 	name?: string
 	factor: number
 	values: number[]
 }
 
-export type FrequencyFilterType = "lowpass" | "highpass" | "bandpass" | "notch" | "lowshelf" | "highshelf"
+export type EqFilter = {
+	type: BiquadFilterType
+	frequency: number
+	q: number
+	gain?: number
+}
 
-export type AudioEffectType = "eq" | "freqFilter" | "compressor" | "delay" | "reverb" | "modulation" | "distortion" | "pan" | "width"
+// "pan" is also the stored key for the Stereo card and its existing shortcut.
+export type AudioEffectType = "eq" | "voice" | "leveler" | "reverb" | "lofi" | "pan" | "delay"
 
 /** One step of the audio chain. Effects run in list order, after pitch. Only the fields of its type are set. */
 export type AudioEffect = {
 	id: string
 	type: AudioEffectType
 	enabled: boolean
+	/** Voice controls in percent. Size runs from -100 (small) to +100 (large). */
+	retune?: number
+	voiceSize?: number
+	/** Pitch of the detected voice in semitones, separate from whole-tab pitch. */
+	voicePitch?: number
+	vibrato?: number
+	choir?: number
 	/** eq */
 	eq?: EqSettings
-	/** freqFilter */
-	filterType?: FrequencyFilterType
-	/** freqFilter: cutoff or center, in Hz */
-	frequency?: number
-	/** freqFilter: resonance (low/high-pass) or width (band-pass, notch); shelves ignore it */
-	q?: number
-	/** freqFilter: shelf boost or cut in dB */
-	gain?: number
-	/** compressor: dB */
-	threshold?: number
-	/** compressor */
-	ratio?: number
-	/** reverb: decay in seconds */
+	/** Volume leveler, 0 to 100 percent. */
+	strength?: number
+	/** Reverb decay in seconds. */
 	size?: number
-	/** modulation: LFO speed in Hz */
-	rate?: number
-	/** modulation: pitch wobble (chorus, vibrato), 0 to 1 */
-	pitchDepth?: number
-	/** modulation: volume wobble (tremolo), 0 to 1 */
-	volumeDepth?: number
-	/** modulation: base length of the wobbling delay in ms; short (flanger) to longer (chorus) */
-	delayTime?: number
-	/** modulation: share of the wobbling delay fed back into itself, 0 to 0.9 */
-	feedback?: number
-	/** distortion: soft clipping, 0 to 100 */
-	drive?: number
-	/** distortion: bit depth, 1 to 16 (16 leaves it untouched) */
-	bits?: number
-	/** distortion: hold each sample for this many frames (1 leaves it untouched) */
-	downsample?: number
-	/** reverb, modulation (pitch wobble), distortion: wet share, 0 to 1 */
+	style?: "lofi" | "radio" | "eightBit"
+	/** Reverb or lo-fi wet share. */
 	mix?: number
 	/** width: 0 (mono), 1 (unchanged), up to 4 (extra wide) */
 	width?: number
@@ -287,7 +279,6 @@ export type AudioEffect = {
 
 export type AudioFx = {
 	pitch: number
-	jungleMode?: boolean
 	volume: number
 	effects?: AudioEffect[]
 }

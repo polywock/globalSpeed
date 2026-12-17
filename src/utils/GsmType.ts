@@ -15,6 +15,8 @@ export type Gsm = {
 		splitTooltip: string
 		/** Reverse audio */
 		reverse: string
+		/** Hold to reverse */
+		holdToReverse: string
 		/** Press and hold to record this tab's audio and play it back in reverse */
 		reverseTooltip: string
 		/** Equalizer */
@@ -23,60 +25,10 @@ export type Gsm = {
 		effects: string
 		/** Hear both */
 		hearBoth: string
-		/** Frequency filter */
-		frequencyFilter: string
-		/** Low-pass */
-		lowpass: string
-		/** High-pass */
-		highpass: string
-		/** Cutoff */
-		cutoff: string
-		/** Resonance */
-		resonance: string
-		/** Gain */
-		gain: string
-		/** Notch */
-		notch: string
-		/** Band-pass */
-		bandpass: string
-		/** Low shelf */
-		lowshelf: string
-		/** High shelf */
-		highshelf: string
-		/** Compressor */
-		compressor: string
 		/** Reverb */
 		reverb: string
-		/** Modulation */
-		modulation: string
-		/** Distortion */
-		distortion: string
-		/** Frequency */
-		frequency: string
-		/** Threshold */
-		threshold: string
-		/** Ratio */
-		ratio: string
 		/** Mix */
 		mix: string
-		/** Rate */
-		rate: string
-		/** Volume wobble */
-		volumeWobble: string
-		/** Delay time */
-		delayTime: string
-		/** Feedback */
-		feedback: string
-		/** Pitch wobble */
-		pitchWobble: string
-		/** Drive */
-		drive: string
-		/** Bits */
-		bits: string
-		/** Downsample */
-		downsample: string
-		/** Better quality */
-		pitchHdTooltip: string
 		/** Recording */
 		recording: string
 		/** Playing */
@@ -102,12 +54,6 @@ export type Gsm = {
 			hum60: string
 			/** Bass boost */
 			bassBoost: string
-			/** Gentle */
-			gentle: string
-			/** Night mode */
-			nightMode: string
-			/** Heavy */
-			heavy: string
 			/** Room */
 			room: string
 			/** Hall */
@@ -116,29 +62,41 @@ export type Gsm = {
 			cathedral: string
 			/** Dreamy */
 			dreamy: string
-			/** Chorus */
-			chorus: string
 			/** Vibrato */
 			vibrato: string
-			/** Tremolo */
-			tremolo: string
-			/** Wobble */
-			wobble: string
-			/** Flanger */
-			flanger: string
-			/** Overdrive */
-			overdrive: string
-			/** Fuzz */
-			fuzz: string
 			/** Lo-fi */
 			lofi: string
 			/** 8-bit */
 			eightBit: string
 			/** Radio */
 			radio: string
+			/** Robot */
+			robot: string
+			/** Hard tune */
+			tuned: string
+			/** Monster */
+			monster: string
+			/** Chipmunk */
+			tiny: string
+			/** Alien */
+			alien: string
+			/** Choir */
+			choir: string
 		}
-		/** Stereo width */
+		/** Width */
 		width: string
+		/** Voice changer */
+		voice: string
+		/** Retune */
+		retune: string
+		/** Voice size */
+		voiceSize: string
+		/** Volume leveler */
+		leveler: string
+		/** Stereo */
+		stereo: string
+		/** Strength */
+		strength: string
 	}
 	warnings: {
 		/** Release unused global shortcut keys */

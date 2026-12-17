@@ -293,13 +293,12 @@ function Faqs(props: {}) {
 				<>
 					<Group label="audio effects">
 						<Item
-							q={"What's the difference between standard and HD pitch shifter? "}
+							q={"Which pitch control should I use?"}
 							a={
 								<div>
-									The standard one uses{" "}
-									<a href="https://github.com/cwilso/Audio-Input-Effects/blob/master/js/jungle.js">Cwilso's Jungle algorithm.</a> The HD
-									version uses <a href="https://github.com/cutterbl/SoundTouchJS">Cutterbl's port</a> of{" "}
-									<a href="https://www.surina.net/soundtouch/">Soundtouch</a>. The HD one has less reverb, but also has a small delay.
+									Use Pitch for music or the entire tab. It uses a modified version of{" "}
+									<a href="https://github.com/cutterbl/SoundTouchJS">SoundTouchJS</a>. Use the pitch slider in Voice changer for a single
+									speaking or singing voice.
 								</div>
 							}
 						/>

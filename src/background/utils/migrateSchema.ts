@@ -358,7 +358,37 @@ function fifteenToSixteen(state: State) {
 /** Converts a context's audio settings to the effect list. Also used for pinned tabs on update. */
 export function migrateContextAudio(ctx: any) {
 	const convert = (fx: any) => {
-		if (!fx || fx.effects) return fx
+		if (!fx) return fx
+		delete fx.jungleMode
+		if (fx.effects) {
+			// Also accept lists from development builds before the seven-card UI.
+			fx.effects = fx.effects
+				.filter((e: any) => e.type !== "modulation")
+				.map((e: any) => {
+					const base = { id: e.id, enabled: e.enabled }
+					switch (e.type) {
+						case "width":
+							return { ...base, type: "pan", pan: 0, width: e.width ?? 1 }
+						case "compressor":
+							return { ...base, type: "leveler", strength: Math.min(100, Math.max(0, Math.round(-(e.threshold ?? -30) * 2))) }
+						case "distortion":
+							return { ...base, type: "lofi", style: e.bits <= 8 ? "eightBit" : e.bits === 12 ? "radio" : "lofi", mix: e.mix ?? 1 }
+						case "freqFilter":
+							return {
+								...base,
+								type: "eq",
+								eq: {
+									factor: 1,
+									values: Array(10).fill(0),
+									filter: { type: e.filterType ?? "lowpass", frequency: e.frequency ?? 1000, q: e.q ?? 0.707, gain: e.gain ?? 0 },
+								},
+							}
+						default:
+							return e
+					}
+				})
+			return fx
+		}
 		const effects: any[] = []
 		// The old chain ran EQ before delay.
 		if (fx.eq && (fx.eq.enabled || fx.eq.values?.some((v: number) => v !== 0))) {
@@ -384,6 +414,8 @@ export function migrateContextAudio(ctx: any) {
 }
 
 function migrateForChrome(state: State) {
+	if (state.audioFx || state.audioFxAlt) migrateContextAudio(state)
+	if (state.customContext) migrateContextAudio(state.customContext)
 	return state
 }
 

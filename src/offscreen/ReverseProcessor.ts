@@ -3,7 +3,7 @@ class ReverseProcessor extends AudioWorkletProcessor {
 	recordSize = 0
 	playSize = 0
 	maxBufferSize: number
-	phase = Phase.pre
+	phase = Phase.recording
 
 	constructor(init: AudioWorkletNodeOptions) {
 		super()
@@ -12,8 +12,17 @@ class ReverseProcessor extends AudioWorkletProcessor {
 		this.port.onmessage = ({ data }) => {
 			if (data.type === "RELEASE") {
 				this.release()
+			} else if (data.type === "PLAY") {
+				this.play()
 			}
 		}
+	}
+	play = () => {
+		if (this.phase !== Phase.recording) return
+		if (!this.recordSize) return this.release()
+		this.phase = Phase.playing
+		this.buffer.subarray(0, this.recordSize).reverse()
+		this.port.postMessage({ type: "PLAYING" })
 	}
 	release = () => {
 		if (this.phase !== Phase.released) {
@@ -30,36 +39,21 @@ class ReverseProcessor extends AudioWorkletProcessor {
 
 		const batchSize = output[0].length
 
-		if (this.phase === Phase.pre) {
-			if (input[0]) {
-				this.phase = Phase.recording
-			} else {
-				return true
-			}
-		}
-
 		if (this.phase === Phase.recording) {
-			if (!input[0]) {
-				this.phase = Phase.playing
-				this.buffer.subarray(0, this.recordSize).reverse()
-				this.port.postMessage({ type: "PLAYING" })
+			if (!input[0]) return true
+			const newBufferSize = this.recordSize + batchSize
+			if (newBufferSize > this.maxBufferSize) {
+				this.play()
 			} else {
-				const newBufferSize = this.recordSize + batchSize
-				if (newBufferSize > this.maxBufferSize) {
-					this.phase = Phase.playing
-					this.buffer.subarray(0, this.recordSize).reverse()
-					this.port.postMessage({ type: "PLAYING" })
-				} else {
-					// might need to enlarge buffer.
-					if (newBufferSize > this.buffer.length) {
-						const biggerBuffer = new Float32Array(this.buffer.length * 2)
-						biggerBuffer.set(this.buffer)
-						this.buffer = biggerBuffer
-					}
-
-					this.buffer.set(input[0], this.recordSize)
-					this.recordSize = newBufferSize
+				if (newBufferSize > this.buffer.length) {
+					const biggerBuffer = new Float32Array(this.buffer.length * 2)
+					biggerBuffer.set(this.buffer)
+					this.buffer = biggerBuffer
 				}
+				this.buffer.set(input[0], this.recordSize)
+				this.recordSize = newBufferSize
+				output[0].set(input[0])
+				return true
 			}
 		}
 
@@ -74,14 +68,11 @@ class ReverseProcessor extends AudioWorkletProcessor {
 			}
 		}
 
-		output[0].set(input[0])
-
-		return true
+		return false
 	}
 }
 
 enum Phase {
-	"pre" = 1,
 	"recording",
 	"playing",
 	"released",

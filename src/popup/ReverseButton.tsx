@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { FaMicrophone, FaVolumeUp } from "react-icons/fa"
 import { getMediaDataWithScopes } from "@/background/utils/getAutoMedia"
 import { connectReversePort } from "@/background/utils/tabCapture"
@@ -6,7 +6,6 @@ import { ToggleButton } from "@/comps/ToggleButton"
 import { Tooltip } from "@/comps/Tooltip"
 import { gvar } from "@/globalVar"
 import { sendMediaEvent } from "@/utils/configUtils"
-import { cn } from "@/utils/helper"
 
 declare global {
 	interface Message {
@@ -14,93 +13,98 @@ declare global {
 	}
 }
 
-type ReverseButtonProps = {
-	onActivate?: () => Promise<boolean>
-	className?: string
+type Session = {
+	port?: chrome.runtime.Port
+	replay?: () => void
+	playing?: boolean
 }
 
-export function ReverseButton(props: ReverseButtonProps) {
-	const env = useRef({ info: null as Info }).current
-	const [status, setStatus] = useState(null as boolean)
+export function ReverseButton({ onActivate }: { onActivate: () => Promise<boolean> }) {
+	const current = useRef<Session>(null)
+	const [status, setStatus] = useState<"recording" | "playing" | null>(null)
 
-	const ensureDisconnect = () => {
-		window.removeEventListener("pointerup", onPointerUp, true)
+	const stop = () => {
+		const session = current.current
+		current.current = null
+		session?.port?.disconnect()
+		session?.replay?.()
 		setStatus(null)
-
-		if (!env.info) return
-		env.info.port.disconnect()
-		env.info.replay?.()
-		env.info = null
 	}
 
-	const onPointerUp = (e: PointerEvent) => {
-		if (!env) return ensureDisconnect()
-		if (env.info?.status === false) {
-			env.info.port.postMessage({ type: "PLAY" })
-		}
-	}
+	useEffect(() => stop, [])
 
-	const onMessage = (msg: Messages) => {
-		if (!env.info) return ensureDisconnect()
-		if (msg.type === "PLAYING") {
-			env.info.status = true
-			pauseAll(gvar.tabInfo.tabId).then((replay) => {
-				if (env.info) {
-					env.info.replay = replay
-				}
+	const start = async () => {
+		if (current.current) return stop()
+
+		// A release or removal can arrive before Chrome grants capture.
+		const session: Session = {}
+		current.current = session
+		try {
+			const captured = await onActivate()
+			if (current.current !== session) return
+			if (!captured) return stop()
+
+			const tabId = gvar.tabInfo.tabId
+			const port = connectReversePort(tabId)
+			session.port = port
+			port.onDisconnect.addListener(() => {
+				if (current.current === session) stop()
 			})
-			setStatus(true)
+			port.onMessage.addListener(async (msg: Messages) => {
+				if (current.current !== session || msg.type !== "PLAYING") return
+				session.playing = true
+				setStatus("playing")
+				const replay = await pauseAll(tabId)
+				if (current.current === session) session.replay = replay
+				else replay()
+			})
+			setStatus("recording")
+		} catch (err) {
+			if (current.current === session) stop()
+			console.error(err)
 		}
 	}
 
-	const onPointerDown = async (e: React.PointerEvent) => {
-		if (env.info) return ensureDisconnect()
-
-		if (e.button !== 0) return
-		if (!(await props.onActivate())) return
-
-		env.info = { port: await connectReversePort(gvar.tabInfo.tabId), status: false }
-		env.info.port.onMessage.addListener(onMessage)
-		env.info.port.onDisconnect.addListener(ensureDisconnect)
-		window.addEventListener("pointerup", onPointerUp, true)
-
-		setStatus(false)
+	const release = () => {
+		const session = current.current
+		if (!session || session.playing) return
+		if (!session.port) return stop()
+		session.port.postMessage({ type: "PLAY" })
 	}
 
 	return (
-		<Tooltip hmr={false} title={status == null ? gvar.gsm.audio.reverseTooltip : ""}>
+		<Tooltip hmr={false} title={status ? "" : gvar.gsm.audio.reverseTooltip}>
 			<ToggleButton
-				active={status != null}
+				active={!!status}
 				activeAppearance={false}
-				tone={status === true ? "success" : status === false ? "destructive" : undefined}
-				className={cn("w-full border-[3px] p-1.25 text-2xl leading-[1.5] [&>svg]:mr-2.5", props.className)}
-				onPointerDown={onPointerDown}
+				tone={status === "playing" ? "success" : status === "recording" ? "destructive" : undefined}
+				className="w-full touch-none whitespace-normal text-foreground opacity-100"
+				onPointerDown={(e) => {
+					if (e.button !== 0 || !e.isPrimary) return
+					e.currentTarget.setPointerCapture(e.pointerId)
+					start()
+				}}
+				onPointerUp={(e) => {
+					if (e.button === 0 && e.isPrimary) release()
+				}}
+				onPointerCancel={stop}
+				onKeyDown={(e) => {
+					if (e.key !== " " && e.key !== "Enter") return
+					e.preventDefault()
+					if (!e.repeat) start()
+				}}
+				onKeyUp={(e) => {
+					if (e.key === " " || e.key === "Enter") release()
+				}}
+				onBlur={() => {
+					if (current.current && !current.current.playing) stop()
+				}}
 			>
-				{status == null ? (
-					<>
-						<FaMicrophone size="1em" />
-						{gvar.gsm.audio.reverse}
-					</>
-				) : status ? (
-					<>
-						<FaVolumeUp size="1em" />
-						{gvar.gsm.audio.playing}
-					</>
-				) : (
-					<>
-						<FaMicrophone size="1em" />
-						{gvar.gsm.audio.recording}
-					</>
-				)}
+				{status === "playing" ? <FaVolumeUp size="1em" /> : <FaMicrophone size="1em" />}
+				{gvar.gsm.audio[status ?? "holdToReverse"]}
 			</ToggleButton>
 		</Tooltip>
 	)
-}
-
-type Info = {
-	port: chrome.runtime.Port
-	status?: boolean
-	replay?: () => void
 }
 
 async function pauseAll(tabId: number): Promise<() => void> {

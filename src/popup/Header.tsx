@@ -11,7 +11,7 @@ import { KebabList, KebabListProps } from "@/options/KebabList"
 import { AnyDict, ORL_CONTEXT_KEYS, StateView } from "@/types"
 import { cn, feedbackText, isMobile, produce, replaceArgs } from "@/utils/helper"
 import { pushView } from "@/utils/state"
-import { getDefaultFx, getDefaultURLCondition, getDefaultURLConditionPart } from "../defaults"
+import { getDefaultAudioFx, getDefaultFx, getDefaultURLCondition, getDefaultURLConditionPart } from "../defaults"
 import { useCaptureStatus } from "../hooks/useCaptureStatus"
 import { SetView, useStateView } from "../hooks/useStateView"
 import { checkFilterDeviation, checkFilterDeviationOrActiveSvg, getActiveParts, requestSyncContextMenu, testURLWithPart } from "../utils/configUtils"
@@ -61,6 +61,8 @@ export function Header(props: HeaderProps) {
 		superDisable: true,
 		circleWidget: true,
 		freePitch: true,
+		audioFx: true,
+		audioFxAlt: true,
 		keybindsUrlCondition: true,
 		sawEnableShortcutOverlayCount: true,
 	})
@@ -70,8 +72,8 @@ export function Header(props: HeaderProps) {
 		onSelect: (name: string) => void
 		showAlert: boolean
 	} = useMemo(() => {
-		return getKebabList(view, setView)
-	}, [!!view, view?.keybindsUrlCondition, view?.circleWidget, view?.freePitch])
+		return getKebabList(view, setView, props.panel === 2)
+	}, [!!view, view?.keybindsUrlCondition, view?.circleWidget, view?.freePitch, props.panel, view?.audioFx, view?.audioFxAlt])
 
 	if (!view) return <div></div>
 
@@ -252,6 +254,8 @@ export function AudioIcon(props: AudioIconProps) {
 						override: {
 							audioFx: null,
 							audioFxAlt: null,
+							monoOutput: null,
+							showReverse: null,
 						},
 						tabId: gvar.tabInfo.tabId,
 					})
@@ -300,6 +304,7 @@ export function CircleIcon(props: CircleIconProps) {
 function getKebabList(
 	view: StateView,
 	setView: SetView,
+	audioPanel: boolean,
 ): {
 	list: KebabListProps["list"]
 	onSelect: (name: string) => void
@@ -311,6 +316,22 @@ function getKebabList(
 	let showAlert = false
 
 	const onSelect = (name: string) => fns[name]?.()
+
+	if (audioPanel) {
+		list.push({
+			name: "split",
+			label: (
+				<Tooltip title={gvar.gsm.audio.splitTooltip} align="bottom">
+					<span className="block">{gvar.gsm.audio.split}</span>
+				</Tooltip>
+			),
+			checked: !!view.audioFxAlt,
+			close: true,
+		})
+		fns["split"] = () => {
+			setView({ audioFxAlt: view.audioFxAlt ? null : structuredClone(view.audioFx || getDefaultAudioFx()) })
+		}
+	}
 
 	// widget
 	if (!isMobile()) {

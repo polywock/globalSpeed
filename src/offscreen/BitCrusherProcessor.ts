@@ -1,5 +1,12 @@
 // Lowers bit depth (quantizes each sample) and sample rate (holds each sample for `downsample` frames).
 class BitCrusherProcessor extends AudioWorkletProcessor {
+	private released = false
+	constructor() {
+		super()
+		this.port.onmessage = ({ data }) => {
+			if (data === "release") this.released = true
+		}
+	}
 	static get parameterDescriptors() {
 		return [
 			{ name: "bits", defaultValue: 8, minValue: 1, maxValue: 16, automationRate: "k-rate" },
@@ -10,6 +17,7 @@ class BitCrusherProcessor extends AudioWorkletProcessor {
 	phase: number[] = []
 
 	process(inputs: Float32Array[][], outputs: Float32Array[][], parameters: Record<string, Float32Array>) {
+		if (this.released) return false
 		const input = inputs[0]
 		const output = outputs[0]
 		// Samples span -1 to 1, so n bits leave 2^n levels across that range.

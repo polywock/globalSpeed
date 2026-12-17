@@ -42,6 +42,15 @@ export const Menu = (props: MenuProps) => {
 					return (
 						<div
 							key={v.name}
+							role={v.checked == null ? "button" : "checkbox"}
+							aria-checked={v.checked}
+							tabIndex={0}
+							onKeyDown={(e) => {
+								if (e.key === "Enter" || e.key === " ") {
+									e.preventDefault()
+									e.currentTarget.click()
+								}
+							}}
 							onClick={handleClick}
 							className={cn(
 								"grid cursor-pointer grid-cols-[20px_auto] border-b border-border py-1.25 pr-5 pl-2.5 leading-[1.5] opacity-85 hover:opacity-100",

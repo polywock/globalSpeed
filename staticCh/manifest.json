@@ -5,6 +5,7 @@
 	"default_locale": "en",
 	"description": "__MSG_appDesc__",
 	"manifest_version": 3,
+	"content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';" },
 	"host_permissions": ["https://*/*", "http://*/*", "file://*/*"],
 	"permissions": ["storage", "tabCapture", "webNavigation", "scripting", "offscreen", "userScripts", "contextMenus"],
 	"action": {

@@ -20,6 +20,6 @@ export async function isTabCaptured(tabId?: number): Promise<boolean> {
 	return false
 }
 
-export async function connectReversePort(tabId: number): Promise<chrome.runtime.Port> {
+export function connectReversePort(tabId: number): chrome.runtime.Port {
 	return null
 }

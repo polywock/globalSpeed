@@ -29,8 +29,16 @@ function load(path) {
 	return exports
 }
 
-const { setShortcutEffectValue, getShortcutEffectValue, hasActiveAudioFx, isEffectActive, createAudioEffect, findAudioPreset, AUDIO_EFFECT_PRESETS } =
-	load("src/utils/audioFx.ts")
+const {
+	AUDIO_EFFECT_TYPES,
+	setShortcutEffectValue,
+	getShortcutEffectValue,
+	hasActiveAudioFx,
+	isEffectActive,
+	createAudioEffect,
+	findAudioPreset,
+	AUDIO_EFFECT_PRESETS,
+} = load("src/utils/audioFx.ts")
 const { migrateContextAudio } = load("src/background/utils/migrateSchema.ts")
 
 const fx = (effects) => ({ pitch: 0, volume: 1, effects })
@@ -64,19 +72,24 @@ test("a shortcut reset removes the effect", () => {
 	assert.equal(getShortcutEffectValue(v, "pan"), undefined)
 })
 
-test("the pan shortcut adds a pan effect and its reset removes it", () => {
-	let v = setShortcutEffectValue(fx([{ id: "w", type: "width", enabled: true, width: 2 }]), "pan", -0.5, false)
-	assert.deepEqual(plain(v.effects.map((e) => e.type)), ["width", "pan"])
+test("pan shortcuts use Stereo and preserve a custom width on reset", () => {
+	let v = setShortcutEffectValue(fx([{ id: "w", type: "pan", enabled: true, width: 2 }]), "pan", -0.5, false)
+	assert.equal(v.effects.length, 1)
 	assert.equal(getShortcutEffectValue(v, "pan"), -0.5)
 	v = setShortcutEffectValue(v, "pan", 0, true)
-	assert.deepEqual(plain(v.effects.map((e) => e.type)), ["width"])
+	assert.equal(v.effects[0].width, 2)
+	assert.equal(v.effects[0].pan, 0)
+	assert.equal(isEffectActive(v.effects[0]), true)
 })
 
 test("only effects that change the audio count as active", () => {
 	assert.equal(hasActiveAudioFx(fx([])), false)
 	assert.equal(hasActiveAudioFx(fx([{ type: "eq", enabled: true, eq: { factor: 1, values: [0, 0] } }])), false)
 	assert.equal(hasActiveAudioFx(fx([{ type: "delay", enabled: false, delay: 2 }])), false)
-	assert.equal(hasActiveAudioFx(fx([{ type: "freqFilter", enabled: true, filterType: "lowpass", frequency: 500 }])), true)
+	assert.equal(
+		hasActiveAudioFx(fx([{ type: "eq", enabled: true, eq: { filter: { type: "lowpass", frequency: 500, q: 0.707 }, values: [0, 0] } }])),
+		true,
+	)
 	assert.equal(hasActiveAudioFx({ pitch: 2, volume: 1 }), true)
 	assert.equal(isEffectActive({ type: "pan", enabled: true, pan: 0 }), false)
 	// Types from another version do nothing, so they don't start a capture.
@@ -106,23 +119,45 @@ test("pan alone creates an audio context, and migrated settings are left as they
 	assert.equal(migrateContextAudio(done).audioFx, done.audioFx)
 })
 
-test("new effects only count as active when they change the audio", () => {
-	for (const type of ["freqFilter", "compressor", "reverb", "modulation", "distortion"]) {
-		assert.equal(isEffectActive(createAudioEffect(type)), true, `${type} default is audible`)
+test("the compact menu has seven effects with sensible neutral values", () => {
+	assert.deepEqual(plain(AUDIO_EFFECT_TYPES), ["eq", "voice", "leveler", "reverb", "lofi", "pan", "delay"])
+	for (const type of AUDIO_EFFECT_TYPES) assert.equal(isEffectActive(createAudioEffect(type)), type !== "eq" && type !== "pan", type)
+	for (const type of ["reverb", "lofi"]) assert.equal(isEffectActive({ ...createAudioEffect(type), mix: 0 }), false)
+	assert.equal(isEffectActive({ ...createAudioEffect("leveler"), strength: 0 }), false)
+	assert.equal(isEffectActive({ type: "pan", enabled: true, width: 0 }), true)
+	const eq = createAudioEffect("eq")
+	eq.eq.filter = { type: "notch", frequency: 50, q: 10 }
+	assert.equal(isEffectActive(eq), true)
+	eq.eq.factor = 0
+	assert.equal(isEffectActive(eq), false)
+})
+
+test("unpublished audio lists migrate in place and retain order, settings and disabled states", () => {
+	const ctx = {
+		audioFx: {
+			pitch: 3,
+			jungleMode: true,
+			effects: [
+				{ id: "f", type: "freqFilter", filterType: "notch", frequency: 60, q: 10, enabled: true },
+				{ id: "w", type: "width", width: 1.4, enabled: false },
+				{ id: "m", type: "modulation", enabled: false },
+				{ id: "c", type: "compressor", threshold: -35, enabled: true },
+				{ id: "d", type: "distortion", bits: 8, mix: 0.6, enabled: true },
+			],
+		},
 	}
-	// Pan and width start neutral, matching their shortcut defaults.
-	assert.equal(isEffectActive(createAudioEffect("pan")), false)
-	assert.equal(isEffectActive(createAudioEffect("width")), false)
-	assert.equal(isEffectActive({ type: "width", enabled: true, width: 0 }), true)
-	assert.equal(isEffectActive({ type: "reverb", enabled: true, size: 2, mix: 0 }), false)
-	// Shelves only change the audio with a gain.
-	assert.equal(isEffectActive({ type: "freqFilter", enabled: true, filterType: "lowshelf", frequency: 120, gain: 0 }), false)
-	assert.equal(isEffectActive({ type: "freqFilter", enabled: true, filterType: "lowshelf", frequency: 120, gain: 6 }), true)
-	// Mix only blends the pitch wobble, so a tremolo still plays at mix 0.
-	assert.equal(isEffectActive({ type: "modulation", enabled: true, rate: 5, pitchDepth: 0.5, volumeDepth: 0, mix: 0 }), false)
-	assert.equal(isEffectActive({ type: "modulation", enabled: true, rate: 5, pitchDepth: 0, volumeDepth: 0.5, mix: 0 }), true)
-	assert.equal(isEffectActive({ type: "distortion", enabled: true, drive: 0, bits: 16, downsample: 1, mix: 1 }), false)
-	assert.equal(isEffectActive({ type: "distortion", enabled: true, drive: 0, bits: 8, downsample: 1, mix: 1 }), true)
+	migrateContextAudio(ctx)
+	assert.equal(ctx.audioFx.pitch, 3)
+	assert.ok(!("jungleMode" in ctx.audioFx))
+	const effects = ctx.audioFx.effects
+	assert.deepEqual(plain(effects.map((e) => e.type)), ["eq", "pan", "leveler", "lofi"])
+	assert.equal(effects[0].eq.filter.frequency, 60)
+	assert.equal(effects[1].enabled, false)
+	assert.equal(effects[1].width, 1.4)
+	assert.equal(effects[2].strength, 70)
+	assert.equal(effects[3].style, "eightBit")
+	const snapshot = plain(ctx)
+	assert.deepEqual(plain(migrateContextAudio(ctx)), snapshot)
 })
 
 test("every preset is audible and is recognised once applied", () => {
@@ -144,7 +179,9 @@ test("the bit crusher quantizes to its bit depth and holds samples when downsamp
 		compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 	})
 	runInNewContext(outputText, {
-		AudioWorkletProcessor: class {},
+		AudioWorkletProcessor: class {
+			port = {}
+		},
 		registerProcessor: (name, cls) => (registered[name] = cls),
 	})
 	const processor = new registered["bit-crusher-processor"]()
@@ -159,4 +196,44 @@ test("the bit crusher quantizes to its bit depth and holds samples when downsamp
 	const held = run([0.1, 0.2, 0.3, 0.4], 16, 2)
 	assert.ok(Math.abs(held[0] - 0.1) < 1e-4 && held[1] === held[0])
 	assert.ok(Math.abs(held[2] - 0.3) < 1e-4 && held[3] === held[2])
+})
+
+test("neutral or disabled voice controls leave capture off, and each dial can activate it alone", () => {
+	const dry = { ...createAudioEffect("voice"), retune: 0, voiceSize: 0, voicePitch: 0, vibrato: 0, choir: 0 }
+	assert.equal(hasActiveAudioFx(fx([dry])), false)
+	for (const key of ["retune", "voiceSize", "voicePitch", "vibrato", "choir"]) {
+		const active = { ...dry, [key]: key === "voicePitch" ? -4 : 25 }
+		assert.equal(isEffectActive(active), true)
+		assert.equal(isEffectActive({ ...active, enabled: false }), false)
+	}
+})
+
+test("Reverse plays captured samples backwards once, including across blocks, and handles an empty take", () => {
+	let Processor
+	const { outputText } = ts.transpileModule(readFileSync(resolve(import.meta.dirname, "../../src/offscreen/ReverseProcessor.ts"), "utf8"), {
+		compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+	})
+	const events = []
+	runInNewContext(outputText, {
+		AudioWorkletProcessor: class {
+			port = { postMessage: ({ type }) => events.push(type) }
+		},
+		registerProcessor: (name, cls) => (Processor = cls),
+	})
+	const processor = new Processor({ processorOptions: {} })
+	const process = (samples) => {
+		const out = new Float32Array(samples.length)
+		const active = processor.process([[Float32Array.from(samples)]], [[out]], {})
+		return active ? Array.from(out) : null
+	}
+	assert.deepEqual(process([1, 2]), [1, 2])
+	assert.deepEqual(process([3, 4]), [3, 4])
+	processor.port.onmessage({ data: { type: "PLAY" } })
+	assert.deepEqual(process([5, 6]), [4, 3])
+	assert.deepEqual(process([7, 8]), [2, 1])
+	assert.equal(process([9, 10]), null)
+	assert.deepEqual(events, ["PLAYING", "RELEASED"])
+	const empty = new Processor({ processorOptions: {} })
+	empty.port.onmessage({ data: { type: "PLAY" } })
+	assert.deepEqual(events, ["PLAYING", "RELEASED", "RELEASED"])
 })

@@ -9,92 +9,60 @@ import { Toggle } from "@/comps/Toggle"
 import { Tooltip } from "@/comps/Tooltip"
 import { Button } from "@/comps/ui/button"
 import { gvar } from "@/globalVar"
-import { AudioEffect, AudioEffectType, FrequencyFilterType } from "@/types"
+import { AudioEffect, AudioEffectType } from "@/types"
 import {
 	AUDIO_EFFECT_PARAMS,
 	AUDIO_EFFECT_PRESETS,
 	AUDIO_EFFECT_TYPES,
 	createAudioEffect,
-	FILTER_DEFAULTS,
-	FREQUENCY_FILTER_TYPES,
-	FREQUENCY_MAX,
-	FREQUENCY_MIN,
 	findAudioPreset,
-	getEffectDefaults,
-	isShelfFilter,
 	STEREO_EFFECT_TYPES,
 } from "@/utils/audioFx"
 import { cn, moveItem, produce } from "@/utils/helper"
-import { EqualizerControl, formatFreq } from "./EqualizerControl"
+import { EqualizerControl } from "./EqualizerControl"
 import { InsertItcButton } from "./InsertItcButton"
+import { ReverseButton } from "./ReverseButton"
 
 export function getAudioEffectName(type: AudioEffectType) {
 	const a = gvar.gsm.audio
 	const names: { [key in AudioEffectType]: string } = {
 		eq: a.equalizer,
-		freqFilter: a.frequencyFilter,
-		compressor: a.compressor,
-		delay: gvar.gsm.command.afxDelay,
+		voice: a.voice,
+		leveler: a.leveler,
 		reverb: a.reverb,
-		modulation: a.modulation,
-		distortion: a.distortion,
-		pan: gvar.gsm.command.afxPan,
-		width: a.width,
+		lofi: a.presets.lofi,
+		pan: a.stereo,
+		delay: gvar.gsm.command.afxDelay,
 	}
 	return names[type]
 }
 
 type SliderSpec = {
-	key: "q" | "gain" | "threshold" | "ratio" | "size" | "rate" | "pitchDepth" | "volumeDepth" | "delayTime" | "feedback" | "mix" | "drive" | "bits" | "downsample" | "pan" | "width"
-	/** Single-slider effects go unlabeled; the card title names them. */
-	label?: () => string
+	key: "strength" | "size" | "mix" | "pan" | "width"
+	label: () => string
 	sliderMin: number
 	sliderMax: number
 	step: number
-	min?: number
 	max?: number
 }
-
 const MIX: SliderSpec = { key: "mix", label: () => gvar.gsm.audio.mix, sliderMin: 0, sliderMax: 1, step: 0.01 }
-const Q: SliderSpec = { key: "q", label: () => "Q", sliderMin: 0.1, sliderMax: 20, step: 0.01, min: 0.0001, max: 30 }
-const RESONANCE: SliderSpec = { ...Q, label: () => gvar.gsm.audio.resonance, sliderMax: 10 }
-const GAIN: SliderSpec = { key: "gain", label: () => gvar.gsm.audio.gain, sliderMin: -12, sliderMax: 12, step: 0.5, min: -24, max: 24 }
-
-/** Low/high-pass talk in cutoff and resonance; band-pass and notch in center frequency and width (Q); shelves in frequency and gain. */
-const isPassFilter = (effect: AudioEffect) => (effect.filterType ?? "lowpass") === "lowpass" || effect.filterType === "highpass"
-
-function getFilterTypeName(type: FrequencyFilterType) {
-	const a = gvar.gsm.audio
-	return { lowpass: a.lowpass, highpass: a.highpass, bandpass: a.bandpass, notch: a.notch, lowshelf: a.lowshelf, highshelf: a.highshelf }[type]
-}
-
-const SLIDERS: { [key in AudioEffectType]?: SliderSpec[] } = {
-	compressor: [
-		{ key: "threshold", label: () => gvar.gsm.audio.threshold, sliderMin: -60, sliderMax: 0, step: 1, min: -100, max: 0 },
-		{ key: "ratio", label: () => gvar.gsm.audio.ratio, sliderMin: 1, sliderMax: 20, step: 0.1 },
-	],
+const SLIDERS: Partial<Record<AudioEffectType, SliderSpec[]>> = {
+	leveler: [{ key: "strength", label: () => gvar.gsm.audio.strength, sliderMin: 0, sliderMax: 100, step: 1 }],
 	reverb: [{ key: "size", label: () => gvar.gsm.token.size, sliderMin: 0.1, sliderMax: 10, step: 0.1 }, MIX],
-	modulation: [
-		// The slider covers the musical range; faster can still be typed in.
-		{ key: "rate", label: () => gvar.gsm.audio.rate, sliderMin: 0.1, sliderMax: 6, step: 0.1, max: 20 },
-		{ key: "pitchDepth", label: () => gvar.gsm.audio.pitchWobble, sliderMin: 0, sliderMax: 1, step: 0.01 },
-		{ key: "volumeDepth", label: () => gvar.gsm.audio.volumeWobble, sliderMin: 0, sliderMax: 1, step: 0.01 },
-		{ key: "delayTime", label: () => gvar.gsm.audio.delayTime, sliderMin: 1, sliderMax: 30, step: 0.5 },
-		{ key: "feedback", label: () => gvar.gsm.audio.feedback, sliderMin: 0, sliderMax: 0.9, step: 0.01 },
-		MIX,
+	lofi: [MIX],
+	pan: [
+		{ key: "pan", label: () => gvar.gsm.command.afxPan, sliderMin: -1, sliderMax: 1, step: 0.01 },
+		{ key: "width", label: () => gvar.gsm.audio.width, sliderMin: 0, sliderMax: 2, step: 0.01, max: 4 },
 	],
-	distortion: [
-		{ key: "drive", label: () => gvar.gsm.audio.drive, sliderMin: 0, sliderMax: 100, step: 1 },
-		{ key: "bits", label: () => gvar.gsm.audio.bits, sliderMin: 1, sliderMax: 16, step: 1 },
-		{ key: "downsample", label: () => gvar.gsm.audio.downsample, sliderMin: 1, sliderMax: 40, step: 1 },
-		MIX,
-	],
-	pan: [{ key: "pan", sliderMin: -1, sliderMax: 1, step: 0.01 }],
-	// The slider covers the useful range; wider can still be typed in.
-	width: [{ key: "width", sliderMin: 0, sliderMax: 2, step: 0.01, max: 4 }],
 }
+
+// Reverse records the combined output once, after both sides of a split.
+type CardType = AudioEffectType | "reverse"
 
 type AudioEffectListProps = {
+	showReverse: boolean
+	onShowReverse: (show: boolean) => void
+	onActivateReverse: () => Promise<boolean>
 	effects: AudioEffect[]
 	onChange: (effects: AudioEffect[]) => void
 	/** The right side of a split can't hold stereo effects; the left side's apply to the combined output. */
@@ -106,9 +74,19 @@ export function AudioEffectList(props: AudioEffectListProps) {
 	// Skip types this version doesn't know, from a newer or older build, so one stray effect can't break the popup.
 	// They're dropped on the next edit.
 	const effects = props.effects.filter((e) => AUDIO_EFFECT_TYPES.includes(e.type))
-	const types = AUDIO_EFFECT_TYPES.filter((t) => props.allowStereo || !STEREO_EFFECT_TYPES.has(t))
-	const [type, setType] = useState<AudioEffectType>("eq")
+	const types: CardType[] = AUDIO_EFFECT_TYPES.filter((t) => props.allowStereo || !STEREO_EFFECT_TYPES.has(t))
+	if (!props.showReverse) types.push("reverse")
+	const [type, setType] = useState<CardType>("eq")
 	const selected = types.includes(type) ? type : types[0]
+
+	const create = () => {
+		if (selected === "reverse") {
+			props.onShowReverse(true)
+			setType("eq")
+		} else {
+			props.onChange([...effects, createAudioEffect(selected)])
+		}
+	}
 
 	const update = (id: string, fn: (d: AudioEffect) => void) => {
 		props.onChange(
@@ -138,21 +116,34 @@ export function AudioEffectList(props: AudioEffectListProps) {
 					onToggle={() => update(effect.id, (d) => void (d.enabled = !d.enabled))}
 					onReset={() =>
 						update(effect.id, (d) => {
-							Object.assign(d, { ...getEffectDefaults(d), id: d.id, enabled: d.enabled })
+							Object.assign(d, { ...createAudioEffect(d.type), id: d.id, enabled: d.enabled })
 						})
 					}
 					onMove={(down) => props.onChange(produce(effects, (d) => void moveItem(d, (v) => v.id === effect.id, down ? "D" : "U")))}
 					onRemove={() => props.onChange(effects.filter((e) => e.id !== effect.id))}
 				/>
 			))}
+			{props.showReverse && (
+				<div role="group" aria-label={gvar.gsm.audio.reverse} className="mt-3.75 rounded-lg border border-border p-2.5">
+					<div className="mb-2.5 flex items-center justify-between text-xl">
+						<span>{gvar.gsm.audio.reverse}</span>
+						<Tooltip title={gvar.gsm.token.delete}>
+							<Button variant="icon" size="icon-auto" aria-label={gvar.gsm.token.delete} onClick={() => props.onShowReverse(false)}>
+								<GoX size="1.6rem" />
+							</Button>
+						</Tooltip>
+					</div>
+					<ReverseButton onActivate={props.onActivateReverse} />
+				</div>
+			)}
 			<div className="mt-2.5 mb-3.75 flex gap-x-2.5">
 				<Select
 					aria-label={gvar.gsm.audio.effects}
 					value={selected}
-					onChanged={(v) => setType(v as AudioEffectType)}
-					options={types.map((t) => ({ key: t, value: getAudioEffectName(t) }))}
+					onChanged={(v) => setType(v as CardType)}
+					options={types.map((t) => ({ key: t, value: t === "reverse" ? gvar.gsm.audio.reverse : getAudioEffectName(t) }))}
 				/>
-				<Button onClick={() => props.onChange([...effects, createAudioEffect(selected)])}>{gvar.gsm.token.create}</Button>
+				<Button onClick={create}>{gvar.gsm.token.create}</Button>
 			</div>
 		</div>
 	)
@@ -171,19 +162,16 @@ type AudioEffectItemProps = {
 function AudioEffectItem(props: AudioEffectItemProps) {
 	const { effect } = props
 	const name = getAudioEffectName(effect.type)
-	const defaults = getEffectDefaults(effect)
+	const defaults = createAudioEffect(effect.type)
 	const isDefault =
 		effect.type === "eq"
-			? !effect.eq.values.some((v) => v !== 0) && (effect.eq.factor ?? 1) === 1
+			? !effect.eq.filter && !effect.eq.values.some((v) => v !== 0) && (effect.eq.factor ?? 1) === 1
 			: AUDIO_EFFECT_PARAMS[effect.type].every((k) => (effect[k] ?? defaults[k]) === defaults[k])
-	const itcCommand = ({ delay: "afxDelay", pan: "afxPan" } as const)[effect.type as "delay" | "pan"]
+	const itcCommand = effect.type === "delay" ? "afxDelay" : effect.type === "pan" ? "afxPan" : null
 	const presets = AUDIO_EFFECT_PRESETS[effect.type]
-	const isFreqFilter = effect.type === "freqFilter"
-	const sliders = isFreqFilter
-		? [isShelfFilter(effect.filterType ?? "lowpass") ? GAIN : isPassFilter(effect) ? RESONANCE : Q]
-		: (SLIDERS[effect.type] ?? [])
-	// Single-slider effects already reset from their slider.
-	const headerReset = effect.type === "eq" || isFreqFilter || sliders.length > 1
+	const active = presets && findAudioPreset(effect)
+	const sliders = SLIDERS[effect.type] ?? []
+	const headerReset = effect.type === "voice" || effect.type === "eq" || effect.type === "lofi" || sliders.length > 1
 
 	return (
 		<div className="mt-3.75 rounded-lg border border-border p-2.5">
@@ -207,7 +195,7 @@ function AudioEffectItem(props: AudioEffectItemProps) {
 						</Button>
 					</Tooltip>
 				</div>
-				<div className="flex items-center">
+				<div className="flex min-w-0 items-center wrap-anywhere">
 					<span>{name}</span>
 					{props.showItc && itcCommand && <InsertItcButton command={itcCommand} className="ml-2.5" />}
 				</div>
@@ -230,66 +218,35 @@ function AudioEffectItem(props: AudioEffectItemProps) {
 			</div>
 
 			{presets && (
-				<div className="mb-2.5 grid grid-cols-[80px_1fr] items-center gap-x-1.25">
-					<span>{gvar.gsm.filter.otherFilters.presets}</span>
-					<Select
-						aria-label={gvar.gsm.filter.otherFilters.presets}
-						value={findAudioPreset(effect) ?? ""}
-						onChanged={(id) => {
-							const preset = presets.find((p) => p.id === id)
-							if (!preset) return
-							// Start from the defaults (of the preset's filter type), so values the preset doesn't list don't linger.
-							const defaults = getEffectDefaults({ ...effect, ...preset.values })
-							props.onChange((d) => {
-								for (const k of AUDIO_EFFECT_PARAMS[d.type]) (d as any)[k] = defaults[k]
-								Object.assign(d, preset.values)
-							})
-						}}
-						options={[{ key: "", value: "---" }, ...presets.map((p) => ({ key: p.id, value: gvar.gsm.audio.presets[p.id] }))]}
-					/>
+				<div className={cn("mb-2.5 grid gap-1", effect.type === "reverb" ? "grid-cols-2" : "grid-cols-3")}>
+					{presets.map(({ id, values }) => (
+						<Button
+							key={id}
+							aria-pressed={active === id}
+							variant={active === id ? "primary" : "outline"}
+							className="min-w-0 px-1 text-sm wrap-anywhere whitespace-normal aria-pressed:font-semibold"
+							onClick={() => props.onChange((d) => void Object.assign(d, values))}
+						>
+							{gvar.gsm.audio.presets[id]}
+						</Button>
+					))}
 				</div>
 			)}
-
+			{effect.type === "voice" && <VoiceControls {...props} />}
 			{effect.type === "eq" && <EqualizerControl value={effect.eq} onChange={(eq) => props.onChange((d) => void (d.eq = eq))} />}
-
-			{isFreqFilter && (
-				<Select
-					className="mb-2.5 w-full"
-					aria-label={getAudioEffectName("freqFilter")}
-					value={effect.filterType ?? "lowpass"}
-					onChanged={(v) =>
-						props.onChange((d) => {
-							d.filterType = v as FrequencyFilterType
-							Object.assign(d, FILTER_DEFAULTS[d.filterType])
-						})
-					}
-					options={FREQUENCY_FILTER_TYPES.map((t) => ({ key: t, value: getFilterTypeName(t) }))}
-				/>
-			)}
-
-			{isFreqFilter && (
-				<FrequencySlider
-					label={isPassFilter(effect) ? gvar.gsm.audio.cutoff : gvar.gsm.audio.frequency}
-					value={effect.frequency ?? defaults.frequency}
-					defaultValue={defaults.frequency}
-					onChange={(v) => props.onChange((d) => void (d.frequency = v))}
-				/>
-			)}
 
 			{sliders.map((spec) => (
 				<SliderMicro
 					key={spec.key}
-					label={spec.label?.()}
+					label={spec.label()}
 					value={effect[spec.key] ?? defaults[spec.key]}
 					sliderMin={spec.sliderMin}
 					sliderMax={spec.sliderMax}
 					sliderStep={spec.step}
-					min={spec.min ?? spec.sliderMin}
+					min={spec.sliderMin}
 					max={spec.max ?? spec.sliderMax}
 					default={defaults[spec.key]}
 					withInput={true}
-					// Matches the cutoff/frequency row, which has no reset of its own.
-					noReset={isFreqFilter}
 					onChange={(v) => props.onChange((d) => void (d[spec.key] = v))}
 				/>
 			))}
@@ -323,24 +280,37 @@ function AudioEffectItem(props: AudioEffectItemProps) {
 	)
 }
 
-const LOG_MIN = Math.log10(FREQUENCY_MIN)
-const LOG_MAX = Math.log10(FREQUENCY_MAX)
+function VoiceControls({ effect, onChange }: AudioEffectItemProps) {
+	const a = gvar.gsm.audio
 
-/** Frequencies are heard logarithmically, so the slider moves through octaves evenly. */
-function FrequencySlider(props: { label: string; value: number; defaultValue: number; onChange: (v: number) => void }) {
+	const sliders = [
+		["retune", a.retune, 0, 100],
+		["voiceSize", a.voiceSize, -100, 100],
+		["voicePitch", gvar.gsm.command.afxPitch, -12, 12],
+		["vibrato", a.presets.vibrato, 0, 100],
+		["choir", a.presets.choir, 0, 100],
+	] as const
 	return (
-		<div className="mb-0.5 grid grid-cols-[80px_1fr_60px] items-center gap-x-1.25">
-			<span>{props.label}</span>
-			<Slider
-				aria-label={props.label}
-				min={LOG_MIN}
-				max={LOG_MAX}
-				step={0.001}
-				value={Math.log10(props.value)}
-				default={Math.log10(props.defaultValue)}
-				onChange={(v) => props.onChange(Math.round(10 ** v))}
-			/>
-			<span className="text-right">{formatFreq(props.value)}</span>
-		</div>
+		<>
+			{sliders.map(([key, label, min, max]) => (
+				<div key={key} className="mb-1 grid grid-cols-[32%_1fr_46px] items-center gap-x-1.25">
+					<span className="text-sm wrap-anywhere">{label}</span>
+					<Slider
+						aria-label={label}
+						min={min}
+						max={max}
+						step={1}
+						default={0}
+						value={effect[key] ?? 0}
+						onChange={(value) => onChange((d) => void (d[key] = value))}
+					/>
+					<span className="text-right text-sm tabular-nums">
+						{effect[key] > 0 && min < 0 ? "+" : ""}
+						{effect[key] ?? 0}
+						{key !== "voicePitch" && "%"}
+					</span>
+				</div>
+			))}
+		</>
 	)
 }

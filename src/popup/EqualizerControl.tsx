@@ -3,7 +3,7 @@ import { LuSave, LuTrash } from "react-icons/lu"
 import { Select } from "@/comps/Select"
 import { Tooltip } from "@/comps/Tooltip"
 import { Button } from "@/comps/ui/button"
-import { eqPresetKey, getEqPresets, isBuiltInEqPreset, normalizeEqPresetOverlay } from "@/defaults/eqPresets"
+import { eqPresetKey, FILTER_PRESETS, getEqPresets, isBuiltInEqPreset, normalizeEqPresetOverlay } from "@/defaults/eqPresets"
 import { gvar } from "@/globalVar"
 import { areYouSure, cn, produce, round } from "@/utils/helper"
 import { SliderMicro } from "../comps/SliderMicro"
@@ -32,7 +32,7 @@ export function EqualizerControl(props: EqualizerControlProps) {
 	const savePreset = (rawName: string) => {
 		const name = rawName.trim()
 		if (!name) return
-		const preset: EqPreset = { name, values: [...eq.values] }
+		const preset: EqPreset = { name, values: [...eq.values], ...(eq.filter && { filter: eq.filter }) }
 		const added = overlay?.added ?? []
 		// Re-saving a name updates that preset rather than duplicating it.
 		const idx = added.findIndex((v) => v.name === name && v.values.length === bandCount)
@@ -93,6 +93,7 @@ export function EqualizerControl(props: EqualizerControlProps) {
 						props.onChange(
 							produce(eq, (d) => {
 								d.values = Array(newBandCount).fill(0)
+								delete d.filter
 								delete d.name
 							}),
 						)
@@ -116,6 +117,7 @@ export function EqualizerControl(props: EqualizerControlProps) {
 						if (newValue === "") {
 							props.onChange(
 								produce(eq, (d) => {
+									delete d.filter
 									delete d.name
 								}),
 							)
@@ -127,12 +129,20 @@ export function EqualizerControl(props: EqualizerControlProps) {
 							produce(eq, (d) => {
 								d.name = target.name
 								d.values = [...target.values]
+								if (target.filter) d.filter = target.filter
+								else delete d.filter
 							}),
 						)
 					}}
 					options={[
 						{ key: "", value: "---" },
-						...presets.map((v) => ({ key: v.name, value: v.name })),
+						...presets.map((v) => {
+							const key = v.name.slice("filter:".length) as keyof typeof FILTER_PRESETS
+							return {
+								key: v.name,
+								value: v.name.startsWith("filter:") && Object.hasOwn(FILTER_PRESETS, key) ? gvar.gsm.audio.presets[key] : v.name,
+							}
+						}),
 						// Nothing to reset until the user has actually changed the preset list.
 						...(overlay ? [{ key: RESET_KEY, value: gvar.gsm.audio.resetPresets }] : []),
 					]}

@@ -49,11 +49,6 @@ export async function isTabCaptured(tabId?: number): Promise<boolean> {
 	return chrome.runtime.sendMessage({ type: "REQUEST_CAPTURE_STATUS", tabId })
 }
 
-export async function connectReversePort(tabId: number) {
-	// ensure captured
-	if (!isTabCaptured(tabId)) {
-		await initTabCapture(tabId)
-	}
-
+export function connectReversePort(tabId: number) {
 	return chrome.runtime.connect({ name: `REVERSE ${JSON.stringify({ tabId })}` })
 }

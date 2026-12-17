@@ -63,8 +63,9 @@ async function migratePinnedTabAudio() {
 		const set: RecordAny = {}
 		const remove: string[] = []
 		contexts.forEach((ctx, tabId) => {
-			if ((ctx.audioFx?.effects || !ctx.audioFx) && (ctx.audioFxAlt?.effects || !ctx.audioFxAlt) && ctx.audioPan == null) return
+			const before = JSON.stringify(ctx)
 			migrateContextAudio(ctx)
+			if (JSON.stringify(ctx) === before) return
 			if (ctx.audioFx) set[`t:${tabId}:audioFx`] = ctx.audioFx
 			if (ctx.audioFxAlt) set[`t:${tabId}:audioFxAlt`] = ctx.audioFxAlt
 			remove.push(`t:${tabId}:audioPan`)
