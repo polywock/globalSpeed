@@ -30,6 +30,7 @@ export class StratumServer {
 		try {
 			detail = JSON.parse(e.detail)
 		} catch (err) {}
+		if (!detail) return
 
 		if (detail.type === "WIGGLE") {
 			const parent = this.parasite.parentNode
@@ -42,6 +43,8 @@ export class StratumServer {
 		}
 	}
 	send = (data: any) => {
+		// Before the handshake there's no channel; callers that need the reply check `initialized` first.
+		if (!this.initialized) return
 		this.parasiteRoot.dispatchEvent(new CustomEvent(this.#clientName, { detail: JSON.stringify(data) }))
 	}
 }

@@ -1,5 +1,4 @@
 import { IS_FIREFOX_BUILD } from "../../utils/buildFlags"
-import { randomId } from "../../utils/helper"
 import { IS_DOUYIN } from "../isolated/utils/siteAdapters/douyin"
 import { IS_YOUTUBE } from "../isolated/utils/siteAdapters/youtube"
 import { readDouyinTimeline, seekDouyin } from "./utils/DouyinSeek"
@@ -213,7 +212,8 @@ class GhostMode {
 class StratumClient {
 	#parasite = document.createElement("div")
 	#parasiteRoot = this.#parasite.attachShadow({ mode: "open" })
-	#key = randomId()
+	// The page shares this world's Math.random and can recover its outputs, so the key comes from crypto.
+	#key = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join("")
 	#serverName = `GS_SERVER_${this.#key}`
 	#clientName = `GS_CLIENT_${this.#key}`
 
