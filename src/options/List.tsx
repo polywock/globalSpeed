@@ -23,13 +23,11 @@ function handlePointerDown(
 	onSpacingChange: ListProps["spacingChange"],
 	e: React.MouseEvent<HTMLDivElement>,
 ) {
-	if (
-		!(
-			e.target === listRef.current ||
-			(e.target as HTMLElement).dataset.slot === "list-item-label" ||
-			(e.target as HTMLElement).dataset.slot === "list-item-sub"
-		)
-	)
+	if (!(
+		e.target === listRef.current ||
+		(e.target as HTMLElement).dataset.slot === "list-item-label" ||
+		(e.target as HTMLElement).dataset.slot === "list-item-sub"
+	))
 		return
 
 	const y = e.clientY

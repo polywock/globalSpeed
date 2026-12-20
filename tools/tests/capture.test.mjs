@@ -5,7 +5,7 @@ import { resolve } from "node:path"
 import test from "node:test"
 import { runInNewContext } from "node:vm"
 import debounce from "lodash.debounce"
-import ts from "typescript"
+import ts from "@typescript/typescript6"
 
 const root = resolve(import.meta.dirname, "../..")
 const settle = () => new Promise((resolve) => setImmediate(resolve))

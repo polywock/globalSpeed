@@ -29,19 +29,7 @@ export function createAudioEffect(type: AudioEffectType): AudioEffect {
 }
 
 export type AudioPresetId =
-	| "tuned"
-	| "robot"
-	| "monster"
-	| "alien"
-	| "choir"
-	| "tiny"
-	| "room"
-	| "hall"
-	| "cathedral"
-	| "dreamy"
-	| "lofi"
-	| "eightBit"
-	| "radio"
+	"tuned" | "robot" | "monster" | "alien" | "choir" | "tiny" | "room" | "hall" | "cathedral" | "dreamy" | "lofi" | "eightBit" | "radio"
 export type AudioPreset = { id: AudioPresetId; values: Partial<AudioEffect> }
 export const AUDIO_EFFECT_PRESETS: Partial<Record<AudioEffectType, AudioPreset[]>> = {
 	voice: [

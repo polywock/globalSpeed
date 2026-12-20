@@ -4,7 +4,7 @@ import { createRequire } from "node:module"
 import { resolve } from "node:path"
 import test from "node:test"
 import { runInNewContext } from "node:vm"
-import ts from "typescript"
+import ts from "@typescript/typescript6"
 
 const require = createRequire(import.meta.url)
 const { produce } = require("immer")

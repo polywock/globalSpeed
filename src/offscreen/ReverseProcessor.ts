@@ -73,9 +73,9 @@ class ReverseProcessor extends AudioWorkletProcessor {
 }
 
 enum Phase {
-	"recording",
-	"playing",
-	"released",
+	recording,
+	playing,
+	released,
 }
 
 registerProcessor("reverse-sound-processor", ReverseProcessor)

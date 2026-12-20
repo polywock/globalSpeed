@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import test from "node:test"
 import { runInNewContext } from "node:vm"
-import ts from "typescript"
+import ts from "@typescript/typescript6"
 
 function load() {
 	const { outputText } = ts.transpileModule(readFileSync(resolve(import.meta.dirname, "../../src/contentScript/isolated/utils/liveEdge.ts"), "utf8"), {

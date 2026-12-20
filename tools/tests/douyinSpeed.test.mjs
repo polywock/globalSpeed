@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import test from "node:test"
 import { runInNewContext } from "node:vm"
-import ts from "typescript"
+import ts from "@typescript/typescript6"
 
 function load(path, imports, globals) {
 	const source = readFileSync(resolve(import.meta.dirname, "../..", path), "utf8")
