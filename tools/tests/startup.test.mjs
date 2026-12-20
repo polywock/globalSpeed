@@ -47,6 +47,7 @@ function startupEnv({ pinned = false, overrides = {} } = {}) {
 		tabs: {
 			onCreated: eventChannel(),
 			onRemoved: eventChannel(),
+			onReplaced: eventChannel(),
 			query: async (query) => (query.audible || query.url ? [] : [{ id: 1 }]),
 		},
 		storage: {
@@ -78,7 +79,7 @@ function startupEnv({ pinned = false, overrides = {} } = {}) {
 					dispatch(changes)
 				},
 			},
-			session: {},
+			session: { remove: async () => {} },
 			AccessLevel: { TRUSTED_AND_UNTRUSTED_CONTEXTS: "all" },
 		},
 	}
@@ -395,6 +396,38 @@ test("a partial restoration retry keeps completed cleanup and restored tabs inta
 	assert.equal(env.data["t:2:isPinned"], true)
 	assert.equal(env.data["t:3:speed"], 3)
 	assert.equal(env.data["t:3:enabled"], false)
+})
+
+test("a discarded tab keeps its pinned context and URL rule state under the id Chrome gives it", async () => {
+	const env = startupEnv({ pinned: true, overrides: { "t:1:speed": 2.5, "r:1:enabled": false, "s:ro:1:rule": "example.com", "t:10:speed": 3 } })
+	await env.gvar.es.init()
+	env.releaseRemoval()
+	await env.chrome.tabs.onReplaced.emit(5, 1)
+	await env.flush()
+	assert.equal(env.data["t:5:isPinned"], true)
+	assert.equal(env.data["t:5:speed"], 2.5)
+	assert.equal(env.data["t:5:enabled"], true)
+	assert.equal(env.data["r:5:enabled"], false)
+	assert.equal(env.data["s:ro:5:rule"], "example.com")
+	for (const key of ["t:1:isPinned", "t:1:speed", "t:1:enabled", "r:1:enabled", "s:ro:1:rule"]) assert.equal(env.data[key], undefined, key)
+	assert.equal(env.data["t:10:speed"], 3, "another tab whose id starts with the same digit is untouched")
+	const view = await env.state.fetchView(["isPinned", "speed"], 5)
+	assert.equal(view.isPinned, true)
+	assert.equal(view.speed, 2.5)
+})
+
+test("a tab discarded during startup keeps the pin startup restores", async () => {
+	const env = startupEnv({ pinned: true })
+	await env.gvar.es.init()
+	const startup = env.chrome.runtime.onStartup.emit()
+	const replaced = env.chrome.tabs.onReplaced.emit(5, 1)
+	await settle()
+	env.releaseRemoval()
+	await Promise.all([startup, replaced])
+	await env.flush()
+	assert.equal(env.data["t:5:isPinned"], true)
+	assert.equal(env.data["t:5:speed"], 1.5)
+	assert.equal(env.data["t:1:isPinned"], undefined)
 })
 
 test("a failed install can retry migration before a later tab inherits context", async () => {

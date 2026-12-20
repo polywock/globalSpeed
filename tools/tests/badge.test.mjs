@@ -54,6 +54,7 @@ function badgeEnv() {
 				onActivated: { addListener() {} },
 				onUpdated: { addListener: (cb) => listeners.updated.push(cb) },
 				onRemoved: { addListener: (cb) => listeners.removed.push(cb) },
+				onReplaced: { addListener() {} },
 			},
 			webNavigation: { onCommitted: { addListener: (cb) => listeners.committed.push(cb) } },
 		},

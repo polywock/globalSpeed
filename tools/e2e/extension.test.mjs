@@ -340,6 +340,47 @@ test("a shortcut pressed in a Document PiP window applies to the pinned page tha
 	}
 })
 
+test("a pinned tab keeps its pin and speed after Chrome discards it and it's opened again", async () => {
+	await ext.setStorage({ "g:pinByDefault": true })
+	try {
+		const { page, frame } = await open("/video.html")
+		const tabId = await ext.tabId(page)
+		await waitFor(async () => (await ext.storage([`t:${tabId}:isPinned`]))[`t:${tabId}:isPinned`], { message: "tab pinned" })
+		await pressUntil(page, frame, "KeyD", "playbackRate", 1.1)
+
+		// Chrome only discards background tabs, as it does to save memory. The tab comes back under a new id.
+		const other = await ext.context.newPage()
+		await other.bringToFront()
+		const newId = await ext.evaluate(async (id) => (await chrome.tabs.discard(id)).id, tabId)
+		const reloaded = ext.context.waitForEvent("page")
+		await ext.evaluate((id) => chrome.tabs.update(id, { active: true }), newId)
+
+		// The pin and the tab's own speed move to the new id, and nothing is left under the old one.
+		const keys = [`t:${newId}:isPinned`, `t:${newId}:speed`, `t:${tabId}:isPinned`, `t:${tabId}:speed`]
+		await waitFor(
+			async () => {
+				assert.deepEqual(await ext.storage(keys), { [`t:${newId}:isPinned`]: true, [`t:${newId}:speed`]: 1.1 })
+				return true
+			},
+			{ message: "pin and speed under the new id" },
+		)
+		// The badge the reporter watched: blue for a pinned tab, red for an unpinned one.
+		const badge = () =>
+			ext.evaluate(async (tabId) => [await chrome.action.getBadgeText({ tabId }), await chrome.action.getBadgeBackgroundColor({ tabId })], newId)
+		await waitFor(
+			async () => {
+				assert.deepEqual(await badge(), ["1.10", [68, 68, 170, 255]])
+				return true
+			},
+			{ message: "blue pinned badge" },
+		)
+		const reloadedFrame = await playingFrame(await reloaded)
+		await waitFor(async () => (await mediaProp(reloadedFrame, "playbackRate")) === 1.1, { message: "reloaded page at 1.1" })
+	} finally {
+		await ext.setStorage({ "g:pinByDefault": null })
+	}
+})
+
 /** Turns on the circle widget and opens the two-video fixture, with the lower video playing. */
 async function openCircle(circleInit = {}) {
 	await ext.setStorage({ "g:circleWidget": true, "g:circleInit": circleInit })

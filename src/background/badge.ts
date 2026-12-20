@@ -128,9 +128,12 @@ if (!isMobile()) {
 		forgetTab(tabId)
 		updateVisible()
 	})
-	chrome.tabs.onRemoved.addListener((tabId) => {
+	const dropTab = (tabId: number) => {
 		written.delete(tabId)
 		generations.delete(tabId)
-	})
+	}
+	chrome.tabs.onRemoved.addListener((tabId) => dropTab(tabId))
+	// A discarded tab gets a new id, which starts out with default action values.
+	chrome.tabs.onReplaced.addListener((_, removedTabId) => dropTab(removedTabId))
 	chrome.tabs.onActivated.addListener(() => updateVisible())
 }

@@ -138,6 +138,31 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 	if (Math.random() > 0.95) clearClosed()
 })
 
+// When Chrome discards a tab to save memory, the tab gets a new id: onReplaced fires, but neither onRemoved nor
+// onCreated does. Move what's stored under the old id (a pinned tab's settings, URL rule state) to the new one,
+// so the tab keeps it when it's opened again, as if it had only reloaded.
+chrome.tabs.onReplaced.addListener(async (addedTabId, removedTabId) => {
+	// Startup may still be pinning tabs under their old ids.
+	await gvar.sess.ensureReady()
+	const items = await chrome.storage.local.get()
+	const moved: AnyDict = {}
+	const stale: string[] = []
+	for (const prefix of ["t:", "r:", "s:ro:"]) {
+		const from = `${prefix}${removedTabId}:`
+		for (const key in items) {
+			if (!key.startsWith(from)) continue
+			moved[`${prefix}${addedTabId}:${key.slice(from.length)}`] = items[key]
+			stale.push(key)
+		}
+	}
+	if (stale.length) {
+		await chrome.storage.local.set(moved)
+		await chrome.storage.local.remove(stale)
+	}
+	// The discarded page took its media and any Document PiP window with it.
+	chrome.storage.session.remove([`m:scope:${removedTabId}:0`, `dip:${removedTabId}`])
+})
+
 chrome.tabs.onCreated.addListener(async (tab) => {
 	await gvar.sess.ensureReady()
 	await processNewTab(tab)
