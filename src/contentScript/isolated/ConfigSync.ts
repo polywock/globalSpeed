@@ -27,6 +27,7 @@ const ghostModeStatic = [
 	"pc.vkbrother.com",
 	".baijiayun.com",
 	".twitch.tv",
+	".disneyplus.com",
 ].some((site) => (location.hostname || "").includes(site))
 
 const supressShortcuts = (() => {
