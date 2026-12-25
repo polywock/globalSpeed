@@ -7,6 +7,7 @@ import { conformSpeed } from "../../utils/configUtils"
 import { assertType, between, randomId } from "../../utils/helper"
 import { applyMediaEvent, getMediaTimeline, MediaEvent, resetRateLimit } from "./utils/applyMediaEvent"
 import { generateScopeState } from "./utils/genMediaInfo"
+import { IS_DISNEY } from "./utils/isWebsite"
 import { getLiveSafeSpeed, updateLiveLock } from "./utils/liveEdge"
 
 const EVENTS_LAST_PLAYED = new Set(["pause", "playing", "timeupdate"])
@@ -85,6 +86,8 @@ export class MediaTower {
 		this.refreshCircleTarget()
 	}
 	updateLiveLock = (elem: HTMLMediaElement, canRelease?: boolean) => {
+		// Disney+ movies seem to pass for live: skipping past the buffer left them stuck at 1x until the next skip.
+		if (IS_DISNEY) return
 		if (updateLiveLock(elem, canRelease)) this.forceSpeedCallbacks.forEach((cb) => cb())
 	}
 	private handleDetectOpen = () => {

@@ -26,6 +26,7 @@ function load(path, imports = {}, globals = {}) {
 			if (name in imports) return imports[name]
 			if (name === "@/utils/mediaProgress") return load("src/utils/mediaProgress.ts")
 			if (name === "./utils/liveEdge") return load("src/contentScript/isolated/utils/liveEdge.ts")
+			if (name === "./utils/isWebsite") return { IS_DISNEY: false }
 			if (name === "./dip") return load("src/background/utils/dip.ts")
 			if (!name.startsWith(".") && !name.startsWith("@/")) return require(name)
 			throw new Error(`Missing test dependency: ${name}`)
@@ -340,6 +341,36 @@ test("shadow media timeupdates publish after their Event target has been cleared
 		tower.sendUpdateDeb.cancel()
 	}
 })
+
+for (const IS_DISNEY of [false, true]) {
+	test(`skipping past the buffer of an endless video ${IS_DISNEY ? "keeps the speed on Disney+" : "locks it to 1x until the next skip"}`, () => {
+		const { getLiveSafeSpeed } = load("src/contentScript/isolated/utils/liveEdge.ts")
+		const { MediaTower } = load(
+			"src/contentScript/isolated/MediaTower.ts",
+			{
+				"@/globalVar": { gvar: { os: { stratumServer: { wiggleCbs: new Set() }, detectOpen: { cbs: new Set() } } } },
+				"@/utils/IterableWeakSet": { IterableWeakSet: Set },
+				"@/utils/nativeUtils": {},
+				"../../utils/configUtils": {},
+				"../../utils/helper": {},
+				"./utils/applyMediaEvent": {},
+				"./utils/genMediaInfo": {},
+				"./utils/isWebsite": { IS_DISNEY },
+			},
+			{ window: { addEventListener() {} }, ShadowRoot: class {}, chrome: { runtime: { onConnect: { addListener() {} } } } },
+		)
+		const tower = new MediaTower()
+		const buffer = (end) => ({ length: 1, start: () => 0, end: () => end })
+		const media = { duration: Infinity, currentTime: 100, buffered: buffer(101) }
+		tower.updateLiveLock(media, true) // Skipped past the buffer.
+		media.buffered = buffer(160)
+		tower.updateLiveLock(media) // It fills up again while playing.
+		assert.equal(getLiveSafeSpeed(media, 2), IS_DISNEY ? 2 : 1)
+		media.currentTime = 110
+		tower.updateLiveLock(media, true) // Skipped within the buffer.
+		assert.equal(getLiveSafeSpeed(media, 2), 2)
+	})
+}
 
 function eventChannel() {
 	const listeners = new Set()

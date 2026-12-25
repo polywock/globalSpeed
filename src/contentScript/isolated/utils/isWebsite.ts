@@ -5,6 +5,7 @@ export let IS_YOUTUBE = false
 export let IS_VIMEO = false
 export let IS_REDDIT = false
 export let IS_FACEBOOK = false
+export let IS_DISNEY = false
 
 if (location.hostname === "www.netflix.com") {
 	IS_NETFLIX = true
@@ -20,6 +21,8 @@ if (location.hostname === "www.netflix.com") {
 	IS_REDDIT = true
 } else if (location.hostname === "facebook.com" || location.hostname.endsWith(".facebook.com")) {
 	IS_FACEBOOK = true
+} else if (location.hostname === "disneyplus.com" || location.hostname.endsWith(".disneyplus.com")) {
+	IS_DISNEY = true
 }
 
 export const IS_SPECIAL_SEEK = IS_NETFLIX || IS_AMAZON
